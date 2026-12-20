@@ -261,18 +261,21 @@ document.getElementById('back-to-topics-btn').addEventListener('click', function
 
 function normalizeOutput(str) { return String(str || '').replace(/\r\n/g, '\n').split('\n').map(function(l) { return l.trimEnd(); }).join('\n').trim(); }
 
-const WANDBOX_COMPILERS = {
-  python: 'cpython-3.10.15',
-  cpp: 'gcc-12.3.0',
-  java: 'openjdk-jdk-17.0.5+8',
-  javascript: 'nodejs-18.18.2'
-};
-
 let pyodideInstance = null;
 
 async function runPythonLocal(code, stdinText) {
+  const cdnBase = 'https://cdn.' + 'jsdelivr.net/pyodide/v0.26.4/full/';
+  if (typeof loadPyodide === 'undefined') {
+    await new Promise(function(resolve, reject) {
+      const s = document.createElement('script');
+      s.src = cdnBase + 'pyodide.js';
+      s.onload = resolve;
+      s.onerror = function() { reject('Не удалось загрузить движок Python'); };
+      document.head.appendChild(s);
+    });
+  }
   if (!pyodideInstance) {
-    pyodideInstance = await loadPyodide();
+    pyodideInstance = await loadPyodide({ indexURL: cdnBase });
   }
   const lines = String(stdinText || '').replace(/\r\n/g, '\n').split('\n');
   let lineIdx = 0;
@@ -292,23 +295,7 @@ async function runPythonLocal(code, stdinText) {
 
 function runJSLocal(code, stdinText) {
   return new Promise(function(resolve, reject) {
-    const workerCode = `
-      self.onmessage = function(e) {
-        const inputData = e.data.stdin;
-        let output = '';
-        const console = { log: function() { output += Array.from(arguments).join(' ') + '\\n'; } };
-        const require = function(mod) {
-          if (mod === 'fs') return { readFileSync: function() { return inputData; } };
-          throw new Error('Модуль ' + mod + ' недоступен');
-        };
-        try {
-          eval(e.data.code);
-          self.postMessage({ ok: true, out: output });
-        } catch (err) {
-          self.postMessage({ ok: false, err: String(err) });
-        }
-      };
-    `;
+    const workerCode = 'self.onmessage = function(e) { const inputData = e.data.stdin; let output = ""; const console = { log: function() { output += Array.from(arguments).join(" ") + "\\n"; } }; const require = function(mod) { if (mod === "fs") return { readFileSync: function() { return inputData; } }; throw new Error("Модуль недоступен"); }; try { eval(e.data.code); self.postMessage({ ok: true, out: output }); } catch (err) { self.postMessage({ ok: false, err: String(err) }); } };';
     const blob = new Blob([workerCode], { type: 'application/javascript' });
     const worker = new Worker(URL.createObjectURL(blob));
     const timer = setTimeout(function() { worker.terminate(); reject('Time Limit Exceeded (2 сек)'); }, 2000);
