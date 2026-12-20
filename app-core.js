@@ -268,6 +268,69 @@ const WANDBOX_COMPILERS = {
   javascript: 'nodejs-18.18.2'
 };
 
+let pyodideInstance = null;
+
+async function runPythonLocal(code, stdinText) {
+  if (!pyodideInstance) {
+    pyodideInstance = await loadPyodide();
+  }
+  const lines = String(stdinText || '').replace(/\r\n/g, '\n').split('\n');
+  let lineIdx = 0;
+  pyodideInstance.setStdin({
+    stdin: function() {
+      if (lineIdx < lines.length) return lines[lineIdx++];
+      return null;
+    }
+  });
+  let outBuffer = '';
+  pyodideInstance.setStdout({
+    batched: function(text) { outBuffer += text + '\n'; }
+  });
+  await pyodideInstance.runPythonAsync(code);
+  return outBuffer;
+}
+
+function runJSLocal(code, stdinText) {
+  return new Promise(function(resolve, reject) {
+    const workerCode = `
+      self.onmessage = function(e) {
+        const inputData = e.data.stdin;
+        let output = '';
+        const console = { log: function() { output += Array.from(arguments).join(' ') + '\\n'; } };
+        const require = function(mod) {
+          if (mod === 'fs') return { readFileSync: function() { return inputData; } };
+          throw new Error('Модуль ' + mod + ' недоступен');
+        };
+        try {
+          eval(e.data.code);
+          self.postMessage({ ok: true, out: output });
+        } catch (err) {
+          self.postMessage({ ok: false, err: String(err) });
+        }
+      };
+    `;
+    const blob = new Blob([workerCode], { type: 'application/javascript' });
+    const worker = new Worker(URL.createObjectURL(blob));
+    const timer = setTimeout(function() { worker.terminate(); reject('Time Limit Exceeded (2 сек)'); }, 2000);
+    worker.onmessage = function(e) {
+      clearTimeout(timer); worker.terminate();
+      if (e.data.ok) resolve(e.data.out); else reject(e.data.err);
+    };
+    worker.postMessage({ code: code, stdin: stdinText });
+  });
+}
+
+async function runWandboxRemote(langKey, code, stdinText) {
+  const compilerMap = { cpp: 'gcc-head', java: 'openjdk-head' };
+  const resp = await fetch('https://wandbox.org' + '/api/compile.json', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ compiler: compilerMap[langKey], code: code, stdin: stdinText })
+  });
+  if (!resp.ok) throw new Error('HTTP ' + resp.status);
+  return await resp.json();
+}
+
 document.getElementById('submit-code-btn').addEventListener('click', async function() {
   if (!activeProblem) return;
   const verdictBox = document.getElementById('verdict-box');
@@ -275,51 +338,46 @@ document.getElementById('submit-code-btn').addEventListener('click', async funct
   verdictBox.classList.remove('hidden');
 
   const langKey = document.getElementById('lang-select').value;
-  const compiler = WANDBOX_COMPILERS[langKey];
-  const apiUrl = 'https://wandbox.org' + '/api/compile.json';
   const startTime = performance.now();
 
   for (let i = 0; i < activeProblem.tests.length; i++) {
-    verdictBox.textContent = '⏳ Тест #' + (i + 1) + ' из ' + activeProblem.tests.length + '...';
+    verdictBox.textContent = (langKey === 'python' && !pyodideInstance)
+      ? '⏳ Загрузка Python (первый запуск ~3 сек)...'
+      : '⏳ Проверка теста #' + (i + 1) + ' из ' + activeProblem.tests.length + '...';
     const test = activeProblem.tests[i];
+    let actualRaw = '';
+
     try {
-      const resp = await fetch(apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          compiler: compiler,
-          code: codeEditor.value,
-          stdin: test.input
-        })
-      });
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      const data = await resp.json();
-
-      if (data.compiler_error) {
-        verdictBox.classList.add('verdict-err');
-        verdictBox.textContent = 'Compilation Error:\n' + data.compiler_error;
-        recordSubmission(langKey, 'Compilation Error');
-        return;
-      }
-      if (data.status !== '0' && data.status !== 0) {
-        verdictBox.classList.add('verdict-err');
-        verdictBox.textContent = 'Runtime Error на тесте #' + (i + 1) + '\n' + (data.program_error || '');
-        recordSubmission(langKey, 'Runtime Error');
-        return;
+      if (langKey === 'python') {
+        actualRaw = await runPythonLocal(codeEditor.value, test.input);
+      } else if (langKey === 'javascript') {
+        actualRaw = await runJSLocal(codeEditor.value, test.input);
+      } else {
+        const data = await runWandboxRemote(langKey, codeEditor.value, test.input);
+        if (data.compiler_error) {
+          verdictBox.classList.add('verdict-err');
+          verdictBox.textContent = 'Compilation Error:\n' + data.compiler_error;
+          recordSubmission(langKey, 'Compilation Error'); return;
+        }
+        if (data.status !== '0' && data.status !== 0) {
+          verdictBox.classList.add('verdict-err');
+          verdictBox.textContent = 'Runtime Error на тесте #' + (i + 1) + '\n' + (data.program_error || '');
+          recordSubmission(langKey, 'Runtime Error'); return;
+        }
+        actualRaw = data.program_output;
       }
 
-      const actual = normalizeOutput(data.program_output);
+      const actual = normalizeOutput(actualRaw);
       const expected = normalizeOutput(test.output);
       if (actual !== expected) {
         verdictBox.classList.add('verdict-err');
         verdictBox.textContent = 'Wrong Answer на тесте #' + (i + 1) + '\nОжидалось: ' + expected + '\nПолучено: ' + actual;
-        recordSubmission(langKey, 'Wrong Answer (тест #' + (i + 1) + ')');
-        return;
+        recordSubmission(langKey, 'Wrong Answer (тест #' + (i + 1) + ')'); return;
       }
     } catch (e) {
       verdictBox.classList.add('verdict-err');
-      verdictBox.textContent = 'Ошибка соединения с сервером проверки.';
-      return;
+      verdictBox.textContent = 'Ошибка выполнения:\n' + String(e);
+      recordSubmission(langKey, 'Runtime / Connection Error'); return;
     }
   }
 
@@ -335,12 +393,8 @@ document.getElementById('submit-code-btn').addEventListener('click', async funct
 
 function recordSubmission(lang, verdict) {
   appState.submissions.unshift({
-    user: currentUser.name,
-    probId: activeProblem.id,
-    lang: lang,
-    verdict: verdict,
-    time: new Date().toLocaleTimeString('ru-RU')
+    user: currentUser.name, probId: activeProblem.id, lang: lang,
+    verdict: verdict, time: new Date().toLocaleTimeString('ru-RU')
   });
-  saveState();
-  renderSubmissionsHistory();
+  saveState(); renderSubmissionsHistory();
 }
