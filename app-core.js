@@ -263,19 +263,32 @@ function normalizeOutput(str) { return String(str || '').replace(/\r\n/g, '\n').
 
 let pyodideInstance = null;
 
+function withTimeout(promise, ms, errText) {
+  return Promise.race([
+    promise,
+    new Promise(function(_, reject) {
+      setTimeout(function() { reject(errText); }, ms);
+    })
+  ]);
+}
+
 async function runPythonLocal(code, stdinText) {
   const cdnBase = 'https://cdn.' + 'jsdelivr.net/pyodide/v0.26.4/full/';
   if (typeof loadPyodide === 'undefined') {
-    await new Promise(function(resolve, reject) {
+    await withTimeout(new Promise(function(resolve, reject) {
       const s = document.createElement('script');
       s.src = cdnBase + 'pyodide.js';
       s.onload = resolve;
-      s.onerror = function() { reject('Не удалось загрузить движок Python'); };
+      s.onerror = function() { reject('Ошибка загрузки Python. Проверьте интернет.'); };
       document.head.appendChild(s);
-    });
+    }), 15000, 'Тайм-аут загрузки Python (слабый интернет). Попробуйте снова.');
   }
   if (!pyodideInstance) {
-    pyodideInstance = await loadPyodide({ indexURL: cdnBase });
+    pyodideInstance = await withTimeout(
+      loadPyodide({ indexURL: cdnBase }),
+      20000,
+      'Устройство не успело запустить Python. Попробуйте ещё раз.'
+    );
   }
   const lines = String(stdinText || '').replace(/\r\n/g, '\n').split('\n');
   let lineIdx = 0;
@@ -289,7 +302,7 @@ async function runPythonLocal(code, stdinText) {
   pyodideInstance.setStdout({
     batched: function(text) { outBuffer += text + '\n'; }
   });
-  await pyodideInstance.runPythonAsync(code);
+  await withTimeout(pyodideInstance.runPythonAsync(code), 4000, 'Time Limit Exceeded (превышено 4 сек)');
   return outBuffer;
 }
 
@@ -308,12 +321,12 @@ function runJSLocal(code, stdinText) {
 }
 
 async function runWandboxRemote(langKey, code, stdinText) {
-  const compilerMap = { cpp: 'gcc-head', java: 'openjdk-head' };
-  const resp = await fetch('https://wandbox.org' + '/api/compile.json', {
+  const compilerMap = { python: 'cpython-head', cpp: 'gcc-head', java: 'openjdk-head' };
+  const resp = await withTimeout(fetch('https://wandbox.org' + '/api/compile.json', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ compiler: compilerMap[langKey], code: code, stdin: stdinText })
-  });
+  }), 12000, 'Сервер компиляции не ответил за 12 секунд.');
   if (!resp.ok) throw new Error('HTTP ' + resp.status);
   return await resp.json();
 }
@@ -328,17 +341,26 @@ document.getElementById('submit-code-btn').addEventListener('click', async funct
   const startTime = performance.now();
 
   for (let i = 0; i < activeProblem.tests.length; i++) {
-    verdictBox.textContent = (langKey === 'python' && !pyodideInstance)
-      ? '⏳ Загрузка Python (первый запуск ~3 сек)...'
-      : '⏳ Проверка теста #' + (i + 1) + ' из ' + activeProblem.tests.length + '...';
+    verdictBox.textContent = '⏳ Проверка теста #' + (i + 1) + ' из ' + activeProblem.tests.length + '...';
     const test = activeProblem.tests[i];
     let actualRaw = '';
 
     try {
-      if (langKey === 'python') {
-        actualRaw = await runPythonLocal(codeEditor.value, test.input);
-      } else if (langKey === 'javascript') {
+      if (langKey === 'javascript') {
         actualRaw = await runJSLocal(codeEditor.value, test.input);
+      } else if (langKey === 'python') {
+        try {
+          const remoteData = await runWandboxRemote('python', codeEditor.value, test.input);
+          if (remoteData.status !== '0' && remoteData.status !== 0) {
+            verdictBox.classList.add('verdict-err');
+            verdictBox.textContent = 'Runtime Error на тесте #' + (i + 1) + '\n' + (remoteData.program_error || '');
+            recordSubmission(langKey, 'Runtime Error'); return;
+          }
+          actualRaw = remoteData.program_output;
+        } catch (cloudErr) {
+          verdictBox.textContent = '⏳ Облако занято, запуск локального Python...';
+          actualRaw = await runPythonLocal(codeEditor.value, test.input);
+        }
       } else {
         const data = await runWandboxRemote(langKey, codeEditor.value, test.input);
         if (data.compiler_error) {
@@ -363,8 +385,8 @@ document.getElementById('submit-code-btn').addEventListener('click', async funct
       }
     } catch (e) {
       verdictBox.classList.add('verdict-err');
-      verdictBox.textContent = 'Ошибка выполнения:\n' + String(e);
-      recordSubmission(langKey, 'Runtime / Connection Error'); return;
+      verdictBox.textContent = 'Ошибка проверки:\n' + String(e);
+      recordSubmission(langKey, 'Error'); return;
     }
   }
 
