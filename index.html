@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>sportprog — Платформа спортивного программирования</title>
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=8">
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
@@ -14,12 +14,14 @@
     <div class="logo-box">
       <span class="logo-icon">⚡</span>
       <span class="logo-text">sportprog</span>
+      <span class="season-tag">❄️ 2026</span>
     </div>
     <div class="header-controls">
-      <button id="snow-toggle-btn" class="btn btn-outline">❄️ Снег: ВКЛ</button>
-      <button id="support-open-btn" class="btn btn-outline hidden">💬 Поддержка</button>
+      <button id="music-toggle-btn" class="btn btn-outline btn-sm">🎵 Музыка: ВЫКЛ</button>
+      <button id="snow-toggle-btn" class="btn btn-outline btn-sm">❄️ Снег: ВКЛ</button>
+      <button id="support-open-btn" class="btn btn-outline btn-sm hidden">💬 Поддержка</button>
       <span id="user-badge" class="user-badge hidden"></span>
-      <button id="logout-btn" class="btn btn-danger hidden">Выйти</button>
+      <button id="logout-btn" class="btn btn-danger btn-sm hidden">Выйти</button>
     </div>
   </header>
 
@@ -52,24 +54,49 @@
       <button id="login-submit-btn" class="btn btn-primary full-width">Войти</button>
       <p id="login-error" class="error-text"></p>
     </section>
-  <section id="main-app" class="hidden">
+    <section id="main-app" class="hidden">
+      <div id="contest-banner" class="glass-card contest-banner mb-16 hidden">
+        <div class="topic-header" style="margin-bottom:0;">
+          <div>
+            <span class="user-badge">🏆 БЛИЖАЙШИЙ КОНТЕСТ</span>
+            <strong id="contest-banner-title" style="margin-left:8px;"></strong>
+          </div>
+          <div id="contest-countdown" class="countdown-box"></div>
+        </div>
+      </div>
+
       <nav class="main-nav">
-        <button class="nav-btn active" data-tab="problems">Задачи</button>
-        <button class="nav-btn" data-tab="news">Новости</button>
-        <button class="nav-btn" data-tab="streams">Трансляции</button>
-        <button class="nav-btn" data-tab="presentations">Презентации</button>
-        <button class="nav-btn" data-tab="rating">Рейтинг</button>
-        <button id="admin-nav-btn" class="nav-btn hidden" data-tab="admin">+ Админка</button>
+        <button class="nav-btn active" data-tab="problems">💻 Задачи</button>
+        <button class="nav-btn" data-tab="news">📰 Новости</button>
+        <button class="nav-btn" data-tab="streams">🎥 Разборы</button>
+        <button class="nav-btn" data-tab="presentations">📚 Материалы</button>
+        <button class="nav-btn" data-tab="handbook">📖 Шпаргалка</button>
+        <button class="nav-btn" data-tab="chat">💬 Чат клуба</button>
+        <button class="nav-btn" data-tab="rating">🏆 Рейтинг</button>
+        <button class="nav-btn" data-tab="profile">👤 Профиль</button>
+        <button id="admin-nav-btn" class="nav-btn hidden" data-tab="admin">⚙️ Админка</button>
       </nav>
 
       <div id="tab-problems" class="tab-content active">
-        <div id="topics-controls" class="mb-16">
-          <input type="text" id="problem-search-input" placeholder="🔍 Поиск задачи по названию...">
+        <div id="topics-controls" class="mb-16 action-row">
+          <input type="text" id="problem-search-input" style="flex:2; margin:0;" placeholder="🔍 Поиск задачи по названию...">
+          <select id="problem-filter-select" style="flex:1; margin:0;">
+            <option value="all">Все задачи</option>
+            <option value="unsolved">Только нерешённые</option>
+            <option value="solved">Только решённые</option>
+          </select>
         </div>
         <div id="topics-list-view"></div>
 
         <div id="problem-solve-view" class="hidden">
-          <button id="back-to-topics-btn" class="btn btn-outline mb-16">← Назад к темам</button>
+          <div class="topic-header mb-16">
+            <button id="back-to-topics-btn" class="btn btn-outline">← Назад к темам</button>
+            <div class="action-row">
+              <span id="solve-stopwatch" class="user-badge">⏱️ 00:00</span>
+              <button id="tts-toggle-btn" class="btn btn-outline">🔊 Озвучить условие</button>
+            </div>
+          </div>
+
           <div class="solve-grid">
             <div class="glass-card">
               <h2 id="solve-title"></h2>
@@ -80,22 +107,44 @@
                 <div><strong>Вывод:</strong><pre id="solve-sample-out"></pre></div>
               </div>
               <div class="mt-16">
-                <h4>Мои последние посылки по задаче:</h4>
+                <h4>Мои последние посылки:</h4>
                 <div id="solve-submissions-list" class="mt-12"></div>
               </div>
             </div>
+
             <div class="glass-card">
-              <div class="form-group">
-                <label for="lang-select">Язык программирования</label>
-                <select id="lang-select">
-                  <option value="python">Python 3.10</option>
-                  <option value="cpp">C++ GCC 10.2</option>
-                  <option value="java">Java 15</option>
-                  <option value="javascript">JavaScript Node.js</option>
-                </select>
+              <div class="topic-header">
+                <div style="flex:1;">
+                  <label for="lang-select">Язык программирования</label>
+                  <select id="lang-select">
+                    <option value="python">Python 3.11</option>
+                    <option value="cpp">C++ GCC 13 (C++20)</option>
+                    <option value="java">Java 17 OpenJDK</option>
+                    <option value="javascript">JavaScript Node.js</option>
+                  </select>
+                </div>
+                <button id="reset-code-btn" class="btn btn-outline btn-sm" style="margin-top:14px;">↺ Сброс шаблона</button>
               </div>
+
               <textarea id="code-editor" class="code-area" spellcheck="false"></textarea>
-              <button id="submit-code-btn" class="btn btn-primary mt-12">Отправить на проверку</button>
+
+              <div class="action-row mt-12">
+                <button id="submit-code-btn" class="btn btn-primary" style="flex:2;">🚀 Отправить на проверку</button>
+                <button id="custom-run-toggle-btn" class="btn btn-outline" style="flex:1;">🧪 Свой тест</button>
+              </div>
+
+              <div id="custom-run-box" class="sample-box mt-12 hidden">
+                <div>
+                  <label>Ваш ввод (stdin):</label>
+                  <textarea id="custom-stdin-input" rows="3" placeholder="Введите свои числа..."></textarea>
+                  <button id="run-custom-btn" class="btn btn-outline btn-sm full-width">▶️ Запустить на своих данных</button>
+                </div>
+                <div>
+                  <label>Вывод программы:</label>
+                  <pre id="custom-stdout-output" style="min-height:86px;">Нажмите «Запустить»...</pre>
+                </div>
+              </div>
+
               <div id="verdict-box" class="verdict-box hidden"></div>
             </div>
           </div>
@@ -105,7 +154,7 @@
       <div id="tab-news" class="tab-content hidden">
         <div class="glass-card mb-16">
           <h3>Наши группы и чаты</h3>
-          <div id="social-links-container" class="social-grid"></div>
+          <div id="social-links-container" class="social-grid mt-12"></div>
         </div>
         <div id="news-feed-container"></div>
       </div>
@@ -118,18 +167,51 @@
         <div id="presentations-container" class="cards-grid"></div>
       </div>
 
+      <div id="tab-handbook" class="tab-content hidden">
+        <div class="cards-grid" id="handbook-container"></div>
+      </div>
+
+      <div id="tab-chat" class="tab-content hidden">
+        <div class="glass-card">
+          <h3>💬 Общий чат участников кружка</h3>
+          <p class="subtitle">Обсуждайте идеи решений, делитесь советами (без прямого слива готового кода)</p>
+          <div id="club-chat-messages" class="chat-box"></div>
+          <div class="action-row mt-12">
+            <input type="text" id="club-chat-input" style="flex:1; margin:0;" placeholder="Написать сообщение в чат кружка...">
+            <button id="club-chat-send-btn" class="btn btn-primary">Отправить</button>
+          </div>
+        </div>
+      </div>
+
       <div id="tab-rating" class="tab-content hidden">
         <div class="glass-card">
-          <h2>Рейтинг участников</h2>
+          <h2>🏆 Таблица лидеров</h2>
           <table class="rating-table">
             <thead>
-              <tr><th>Место</th><th>Участник</th><th>Ранг</th><th>Решено задач</th></tr>
+              <tr><th>Место</th><th>Участник</th><th>Ранг</th><th>Бейджи</th><th>Решено</th></tr>
             </thead>
             <tbody id="rating-tbody"></tbody>
           </table>
         </div>
       </div>
- <div id="tab-admin" class="tab-content hidden">
+
+      <div id="tab-profile" class="tab-content hidden">
+        <div class="glass-card mb-16">
+          <div class="topic-header">
+            <div>
+              <h2 id="prof-username"></h2>
+              <p id="prof-rank-text" class="subtitle" style="margin-bottom:0;"></p>
+            </div>
+            <span id="prof-joined-badge" class="user-badge"></span>
+          </div>
+          <div class="stats-grid mt-16" id="prof-stats-grid"></div>
+        </div>
+        <div class="glass-card">
+          <h3>🎖️ Достижения и награды</h3>
+          <div class="cards-grid mt-12" id="prof-achievements-grid"></div>
+        </div>
+      </div>
+  <div id="tab-admin" class="tab-content hidden">
         <div class="admin-grid">
           <div class="glass-card">
             <h3>1. Тема (Создать / Изменить)</h3>
@@ -162,7 +244,7 @@
           </div>
 
           <div class="glass-card">
-            <h3>4. Трансляция (Галерея / YouTube)</h3>
+            <h3>4. Разбор / Трансляция</h3>
             <input type="hidden" id="adm-edit-stream-id">
             <input type="text" id="adm-stream-title" placeholder="Название разбора">
             <input type="text" id="adm-stream-desc" placeholder="Подпись к видео">
@@ -172,20 +254,23 @@
           </div>
 
           <div class="glass-card">
-            <h3>5. Презентация (Файл / Ссылка)</h3>
+            <h3>5. Презентация / Конспект</h3>
             <input type="hidden" id="adm-edit-pres-id">
             <input type="text" id="adm-pres-title" placeholder="Название материала">
             <input type="text" id="adm-pres-desc" placeholder="Описание">
             <input type="text" id="adm-pres-url" placeholder="Внешняя ссылка">
             <input type="file" id="adm-pres-file" accept=".pdf,.ppt,.pptx">
-            <button id="adm-add-pres-btn" class="btn btn-primary">Сохранить презентацию</button>
+            <button id="adm-add-pres-btn" class="btn btn-primary">Сохранить материал</button>
           </div>
 
           <div class="glass-card">
-            <h3>6. Группы и резервная копия</h3>
-            <input type="text" id="adm-soc-name" placeholder="Название кнопки">
+            <h3>6. Таймер контеста и бэкап</h3>
+            <input type="text" id="adm-contest-title" placeholder="Название олимпиады / турнира">
+            <input type="datetime-local" id="adm-contest-date">
+            <button id="adm-save-contest-btn" class="btn btn-primary mb-12">Запустить таймер контеста</button>
+            <input type="text" id="adm-soc-name" placeholder="Название кнопки группы">
             <input type="text" id="adm-soc-url" placeholder="Ссылка (https://...)">
-            <button id="adm-add-soc-btn" class="btn btn-primary mb-12">Добавить ссылку</button>
+            <button id="adm-add-soc-btn" class="btn btn-outline mb-12">Добавить ссылку</button>
             <button id="adm-export-btn" class="btn btn-outline full-width">📥 Скачать бэкап базы (JSON)</button>
           </div>
         </div>
@@ -207,17 +292,18 @@
     <div class="glass-card modal-content">
       <div class="modal-header">
         <h3>💬 Техподдержка кружка</h3>
-        <button id="support-close-btn" class="btn btn-danger">✕</button>
+        <button id="support-close-btn" class="btn btn-danger btn-sm">✕</button>
       </div>
       <div id="user-tickets-history" class="tickets-history"></div>
       <textarea id="support-msg-input" placeholder="Опишите проблему или задайте вопрос..."></textarea>
       <button id="support-send-btn" class="btn btn-primary full-width">Отправить обращение</button>
     </div>
   </div>
-  
-     <footer class="app-footer">создатель:primetoplenoe</footer>
-  <script src="app-core.js?v=7"></script>
-  <script src="app-extra.js?v=4"></script>
+
+  <footer class="app-footer">создатель:primetoplenoe</footer>
+  <script src="app-core.js?v=8"></script>
+  <script src="app-extra.js?v=8"></script>
   <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>
+
