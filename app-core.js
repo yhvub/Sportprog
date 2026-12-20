@@ -261,31 +261,86 @@ document.getElementById('back-to-topics-btn').addEventListener('click', function
 
 function normalizeOutput(str) { return String(str || '').replace(/\r\n/g, '\n').split('\n').map(function(l) { return l.trimEnd(); }).join('\n').trim(); }
 
+const WANDBOX_COMPILERS = {
+  python: 'cpython-3.10.15',
+  cpp: 'gcc-12.3.0',
+  java: 'openjdk-jdk-17.0.5+8',
+  javascript: 'nodejs-18.18.2'
+};
+
 document.getElementById('submit-code-btn').addEventListener('click', async function() {
   if (!activeProblem) return;
-  const verdictBox = document.getElementById('verdict-box'); verdictBox.className = 'verdict-box'; verdictBox.classList.remove('hidden');
-  const langKey = document.getElementById('lang-select').value; const cfg = LANG_CONFIG[langKey];
-  const apiUrl = 'https://emkc.org' + '/api/v2/piston/execute'; const startTime = performance.now();
+  const verdictBox = document.getElementById('verdict-box');
+  verdictBox.className = 'verdict-box';
+  verdictBox.classList.remove('hidden');
+
+  const langKey = document.getElementById('lang-select').value;
+  const compiler = WANDBOX_COMPILERS[langKey];
+  const apiUrl = 'https://wandbox.org' + '/api/compile.json';
+  const startTime = performance.now();
 
   for (let i = 0; i < activeProblem.tests.length; i++) {
     verdictBox.textContent = '⏳ Тест #' + (i + 1) + ' из ' + activeProblem.tests.length + '...';
     const test = activeProblem.tests[i];
     try {
-      const resp = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ language: cfg.language, version: cfg.version, files: new Array({ content: codeEditor.value }), stdin: test.input }) });
+      const resp = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          compiler: compiler,
+          code: codeEditor.value,
+          stdin: test.input
+        })
+      });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
       const data = await resp.json();
-      if (data.compile && data.compile.code !== 0) { verdictBox.classList.add('verdict-err'); verdictBox.textContent = 'Compilation Error:\n' + (data.compile.stderr || data.compile.output); recordSubmission(langKey, 'Compilation Error'); return; }
-      if (data.run && data.run.code !== 0) { verdictBox.classList.add('verdict-err'); verdictBox.textContent = 'Runtime Error на тесте #' + (i + 1); recordSubmission(langKey, 'Runtime Error'); return; }
-      const actual = normalizeOutput(data.run.stdout); const expected = normalizeOutput(test.output);
-      if (actual !== expected) { verdictBox.classList.add('verdict-err'); verdictBox.textContent = 'Wrong Answer на тесте #' + (i + 1) + '\nОжидалось: ' + expected + '\nПолучено: ' + actual; recordSubmission(langKey, 'Wrong Answer (тест #' + (i + 1) + ')'); return; }
-    } catch (e) { verdictBox.classList.add('verdict-err'); verdictBox.textContent = 'Ошибка соединения.'; return; }
+
+      if (data.compiler_error) {
+        verdictBox.classList.add('verdict-err');
+        verdictBox.textContent = 'Compilation Error:\n' + data.compiler_error;
+        recordSubmission(langKey, 'Compilation Error');
+        return;
+      }
+      if (data.status !== '0' && data.status !== 0) {
+        verdictBox.classList.add('verdict-err');
+        verdictBox.textContent = 'Runtime Error на тесте #' + (i + 1) + '\n' + (data.program_error || '');
+        recordSubmission(langKey, 'Runtime Error');
+        return;
+      }
+
+      const actual = normalizeOutput(data.program_output);
+      const expected = normalizeOutput(test.output);
+      if (actual !== expected) {
+        verdictBox.classList.add('verdict-err');
+        verdictBox.textContent = 'Wrong Answer на тесте #' + (i + 1) + '\nОжидалось: ' + expected + '\nПолучено: ' + actual;
+        recordSubmission(langKey, 'Wrong Answer (тест #' + (i + 1) + ')');
+        return;
+      }
+    } catch (e) {
+      verdictBox.classList.add('verdict-err');
+      verdictBox.textContent = 'Ошибка соединения с сервером проверки.';
+      return;
+    }
   }
+
   const elapsed = Math.round(performance.now() - startTime);
-  verdictBox.classList.add('verdict-ok'); verdictBox.textContent = '✅ Accepted! (' + elapsed + ' мс)';
+  verdictBox.classList.add('verdict-ok');
+  verdictBox.textContent = '✅ Accepted! (' + elapsed + ' мс)';
   recordSubmission(langKey, '✅ Accepted (' + elapsed + ' мс)');
-  if (currentUser.solved.indexOf(activeProblem.id) === -1) { currentUser.solved.push(activeProblem.id); await saveState(); }
+  if (currentUser.solved.indexOf(activeProblem.id) === -1) {
+    currentUser.solved.push(activeProblem.id);
+    await saveState();
+  }
 });
 
 function recordSubmission(lang, verdict) {
-  appState.submissions.unshift({ user: currentUser.name, probId: activeProblem.id, lang: lang, verdict: verdict, time: new Date().toLocaleTimeString('ru-RU') });
-  saveState(); renderSubmissionsHistory();
+  appState.submissions.unshift({
+    user: currentUser.name,
+    probId: activeProblem.id,
+    lang: lang,
+    verdict: verdict,
+    time: new Date().toLocaleTimeString('ru-RU')
+  });
+  saveState();
+  renderSubmissionsHistory();
 }
