@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sportprog — Платформа спортивного программирования</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+</head>
+<body>
+  <canvas id="snow-canvas"></canvas>
+
+  <header class="app-header">
+    <div class="logo-box">
+      <span class="logo-icon">⚡</span>
+      <span class="logo-text">sportprog</span>
+    </div>
+    <div class="header-controls">
+      <button id="snow-toggle-btn" class="btn btn-outline">❄️ Снег: ВКЛ</button>
+      <button id="support-open-btn" class="btn btn-outline hidden">💬 Поддержка</button>
+      <span id="user-badge" class="user-badge hidden"></span>
+      <button id="logout-btn" class="btn btn-danger hidden">Выйти</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="ban-screen" class="glass-card login-card hidden">
+      <h1 class="ban-title">⛔ Аккаунт заблокирован</h1>
+      <p id="ban-reason-text" class="statement-text"></p>
+      <button id="ban-logout-btn" class="btn btn-outline full-width">Сменить аккаунт</button>
+    </section>
+
+    <section id="login-screen" class="glass-card login-card">
+      <div class="auth-tabs">
+        <button id="mode-login-btn" class="nav-btn active">Вход</button>
+        <button id="mode-reg-btn" class="nav-btn">Регистрация</button>
+      </div>
+      <h1 id="auth-title">Вход в закрытый клуб</h1>
+      <p id="auth-subtitle" class="subtitle">Введите ваш никнейм и личный пароль</p>
+      <div class="form-group">
+        <label for="login-username">Никнейм участника</label>
+        <input type="text" id="login-username" placeholder="Ваш уникальный ник">
+      </div>
+      <div class="form-group">
+        <label for="login-password">Личный пароль</label>
+        <input type="password" id="login-password" placeholder="Пароль">
+      </div>
+      <div id="reg-code-group" class="form-group hidden">
+        <label for="login-code">Инвайт-код клуба</label>
+        <input type="password" id="login-code" placeholder="Код приглашения">
+      </div>
+      <button id="login-submit-btn" class="btn btn-primary full-width">Войти</button>
+      <p id="login-error" class="error-text"></p>
+    </section>
+  <section id="main-app" class="hidden">
+      <nav class="main-nav">
+        <button class="nav-btn active" data-tab="problems">Задачи</button>
+        <button class="nav-btn" data-tab="news">Новости</button>
+        <button class="nav-btn" data-tab="streams">Трансляции</button>
+        <button class="nav-btn" data-tab="presentations">Презентации</button>
+        <button class="nav-btn" data-tab="rating">Рейтинг</button>
+        <button id="admin-nav-btn" class="nav-btn hidden" data-tab="admin">+ Админка</button>
+      </nav>
+
+      <div id="tab-problems" class="tab-content active">
+        <div id="topics-controls" class="mb-16">
+          <input type="text" id="problem-search-input" placeholder="🔍 Поиск задачи по названию...">
+        </div>
+        <div id="topics-list-view"></div>
+
+        <div id="problem-solve-view" class="hidden">
+          <button id="back-to-topics-btn" class="btn btn-outline mb-16">← Назад к темам</button>
+          <div class="solve-grid">
+            <div class="glass-card">
+              <h2 id="solve-title"></h2>
+              <div id="solve-statement" class="statement-text"></div>
+              <h3>Пример теста</h3>
+              <div class="sample-box">
+                <div><strong>Ввод:</strong><pre id="solve-sample-in"></pre></div>
+                <div><strong>Вывод:</strong><pre id="solve-sample-out"></pre></div>
+              </div>
+              <div class="mt-16">
+                <h4>Мои последние посылки по задаче:</h4>
+                <div id="solve-submissions-list" class="mt-12"></div>
+              </div>
+            </div>
+            <div class="glass-card">
+              <div class="form-group">
+                <label for="lang-select">Язык программирования</label>
+                <select id="lang-select">
+                  <option value="python">Python 3.10</option>
+                  <option value="cpp">C++ GCC 10.2</option>
+                  <option value="java">Java 15</option>
+                  <option value="javascript">JavaScript Node.js</option>
+                </select>
+              </div>
+              <textarea id="code-editor" class="code-area" spellcheck="false"></textarea>
+              <button id="submit-code-btn" class="btn btn-primary mt-12">Отправить на проверку</button>
+              <div id="verdict-box" class="verdict-box hidden"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-news" class="tab-content hidden">
+        <div class="glass-card mb-16">
+          <h3>Наши группы и чаты</h3>
+          <div id="social-links-container" class="social-grid"></div>
+        </div>
+        <div id="news-feed-container"></div>
+      </div>
+
+      <div id="tab-streams" class="tab-content hidden">
+        <div id="streams-container" class="cards-grid"></div>
+      </div>
+
+      <div id="tab-presentations" class="tab-content hidden">
+        <div id="presentations-container" class="cards-grid"></div>
+      </div>
+
+      <div id="tab-rating" class="tab-content hidden">
+        <div class="glass-card">
+          <h2>Рейтинг участников</h2>
+          <table class="rating-table">
+            <thead>
+              <tr><th>Место</th><th>Участник</th><th>Ранг</th><th>Решено задач</th></tr>
+            </thead>
+            <tbody id="rating-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+ <div id="tab-admin" class="tab-content hidden">
+        <div class="admin-grid">
+          <div class="glass-card">
+            <h3>1. Тема (Создать / Изменить)</h3>
+            <input type="hidden" id="adm-edit-topic-id">
+            <input type="text" id="adm-topic-title" placeholder="Название темы">
+            <textarea id="adm-topic-desc" placeholder="Описание темы"></textarea>
+            <button id="adm-add-topic-btn" class="btn btn-primary">Сохранить тему</button>
+          </div>
+
+          <div class="glass-card">
+            <h3>2. Задача (Создать / Изменить)</h3>
+            <input type="hidden" id="adm-edit-prob-id">
+            <select id="adm-prob-topic"></select>
+            <input type="text" id="adm-prob-title" placeholder="Название задачи">
+            <textarea id="adm-prob-desc" placeholder="Условие задачи"></textarea>
+            <div id="adm-tests-container"></div>
+            <button id="adm-more-test-btn" class="btn btn-outline mb-12">+ Добавить еще тест</button>
+            <button id="adm-add-prob-btn" class="btn btn-primary">Сохранить задачу</button>
+          </div>
+
+          <div class="glass-card">
+            <h3>3. Новость (Создать / Изменить)</h3>
+            <input type="hidden" id="adm-edit-news-id">
+            <input type="text" id="adm-news-title" placeholder="Заголовок">
+            <textarea id="adm-news-text" placeholder="Текст новости"></textarea>
+            <input type="text" id="adm-news-link" placeholder="Ссылка (необязательно)">
+            <input type="text" id="adm-news-img-url" placeholder="URL картинки">
+            <input type="file" id="adm-news-img-file" accept="image/*">
+            <button id="adm-add-news-btn" class="btn btn-primary">Сохранить новость</button>
+          </div>
+
+          <div class="glass-card">
+            <h3>4. Трансляция (Галерея / YouTube)</h3>
+            <input type="hidden" id="adm-edit-stream-id">
+            <input type="text" id="adm-stream-title" placeholder="Название разбора">
+            <input type="text" id="adm-stream-desc" placeholder="Подпись к видео">
+            <input type="text" id="adm-stream-url" placeholder="Ссылка YouTube (необязательно)">
+            <input type="file" id="adm-stream-file" accept="video/*">
+            <button id="adm-add-stream-btn" class="btn btn-primary">Сохранить видео</button>
+          </div>
+
+          <div class="glass-card">
+            <h3>5. Презентация (Файл / Ссылка)</h3>
+            <input type="hidden" id="adm-edit-pres-id">
+            <input type="text" id="adm-pres-title" placeholder="Название материала">
+            <input type="text" id="adm-pres-desc" placeholder="Описание">
+            <input type="text" id="adm-pres-url" placeholder="Внешняя ссылка">
+            <input type="file" id="adm-pres-file" accept=".pdf,.ppt,.pptx">
+            <button id="adm-add-pres-btn" class="btn btn-primary">Сохранить презентацию</button>
+          </div>
+
+          <div class="glass-card">
+            <h3>6. Группы и резервная копия</h3>
+            <input type="text" id="adm-soc-name" placeholder="Название кнопки">
+            <input type="text" id="adm-soc-url" placeholder="Ссылка (https://...)">
+            <button id="adm-add-soc-btn" class="btn btn-primary mb-12">Добавить ссылку</button>
+            <button id="adm-export-btn" class="btn btn-outline full-width">📥 Скачать бэкап базы (JSON)</button>
+          </div>
+        </div>
+
+        <div class="glass-card mt-16">
+          <h3>7. База участников и система банов</h3>
+          <div id="adm-users-list" class="mt-12"></div>
+        </div>
+
+        <div class="glass-card mt-16">
+          <h3>8. Обращения в техподдержку</h3>
+          <div id="adm-tickets-list" class="mt-12"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="support-modal" class="modal hidden">
+    <div class="glass-card modal-content">
+      <div class="modal-header">
+        <h3>💬 Техподдержка кружка</h3>
+        <button id="support-close-btn" class="btn btn-danger">✕</button>
+      </div>
+      <div id="user-tickets-history" class="tickets-history"></div>
+      <textarea id="support-msg-input" placeholder="Опишите проблему или задайте вопрос..."></textarea>
+      <button id="support-send-btn" class="btn btn-primary full-width">Отправить обращение</button>
+    </div>
+  </div>
+
+  <footer class="app-footer">создатель:primetoplenoe</footer>
+  <script src="app-core.js"></script>
+  <script src="app-extra.js"></script>
+  <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>
