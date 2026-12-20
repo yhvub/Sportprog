@@ -1,27 +1,30 @@
-const STORAGE_KEY = 'sportprog_db_v7';
-const SESSION_KEY = 'sportprog_session_v7';
+const STORAGE_KEY = 'sportprog_db_v8';
+const SESSION_KEY = 'sportprog_session_v8';
 const STUDENT_CODE = 'CLUB2026';
 const ADMIN_CODE = 'PRIME-ROOT-2026';
 const FIREBASE_URL = 'https://' + 'sportprog-66a38-default-rtdb' + '.firebaseio.com';
 
 const LANG_CONFIG = {
   python: { language: 'python', template: 'a, b = map(int, input().split())\nprint(a + b)\n' },
-  cpp: { language: 'c++', template: '#include <iostream>\nusing namespace std;\nint main() { long long a, b; if (cin >> a >> b) cout << a + b << endl; return 0; }\n' },
-  java: { language: 'java', template: 'import java.util.Scanner;\npublic class Main { public static void main(String[] args) { Scanner sc = new Scanner(System.in); if (sc.hasNextLong()) System.out.println(sc.nextLong() + sc.nextLong()); } }\n' },
+  cpp: { language: 'c++', template: '#include <iostream>\nusing namespace std;\nint main() {\n    long long a, b;\n    if (cin >> a >> b) cout << a + b << "\\n";\n    return 0;\n}\n' },
+  java: { language: 'java', template: 'import java.util.Scanner;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        if (sc.hasNextLong()) System.out.println(sc.nextLong() + sc.nextLong());\n    }\n}\n' },
   javascript: { language: 'javascript', template: 'const fs = require("fs");\nconst input = fs.readFileSync(0, "utf-8").trim().split(/\\s+/);\nif (input.length >= 2) console.log(Number(input[0]) + Number(input[1]));\n' }
 };
 
 function createDefaultState() {
-  const topics = new Array();
   const demoTests = new Array();
   demoTests.push({ input: '2 3', output: '5' });
   demoTests.push({ input: '100 250', output: '350' });
   const demoProblems = new Array();
   demoProblems.push({ id: 'prob_1', title: 'A + B Проблема', statement: 'Даны два целых числа A и B. Выведите их сумму.', tests: demoTests });
+  const topics = new Array();
   topics.push({ id: 'topic_1', title: 'Введение и линейные алгоритмы', description: 'Базовый ввод-вывод и арифметика.', problems: demoProblems });
   const socials = new Array();
   socials.push({ id: 'soc_1', name: 'Telegram канал кружка', url: 'https://t.me' });
-  return { topics: topics, users: {}, news: new Array(), streams: new Array(), presentations: new Array(), socials: socials, tickets: new Array(), submissions: new Array() };
+  return {
+    topics: topics, users: {}, news: new Array(), streams: new Array(), presentations: new Array(),
+    socials: socials, tickets: new Array(), submissions: new Array(), chat: new Array(), contest: { title: '', date: '' }
+  };
 }
 
 function normalizeState(raw) {
@@ -32,13 +35,18 @@ function normalizeState(raw) {
     t.problems.forEach(function(p) { if (!Array.isArray(p.tests)) p.tests = new Array(); });
   });
   if (!s.users || typeof s.users !== 'object') s.users = {};
-  Object.values(s.users).forEach(function(u) { if (!Array.isArray(u.solved)) u.solved = new Array(); });
+  Object.values(s.users).forEach(function(u) {
+    if (!Array.isArray(u.solved)) u.solved = new Array();
+    if (!Array.isArray(u.langsUsed)) u.langsUsed = new Array();
+  });
   if (!Array.isArray(s.news)) s.news = new Array();
   if (!Array.isArray(s.streams)) s.streams = new Array();
   if (!Array.isArray(s.presentations)) s.presentations = new Array();
   if (!Array.isArray(s.socials)) s.socials = new Array();
   if (!Array.isArray(s.tickets)) s.tickets = new Array();
   if (!Array.isArray(s.submissions)) s.submissions = new Array();
+  if (!Array.isArray(s.chat)) s.chat = new Array();
+  if (!s.contest || typeof s.contest !== 'object') s.contest = { title: '', date: '' };
   return s;
 }
 
@@ -46,6 +54,8 @@ let appState = normalizeState(JSON.parse(localStorage.getItem(STORAGE_KEY)));
 let currentUser = null;
 let activeProblem = null;
 let authMode = 'login';
+let solveTimerInterval = null;
+let solveSeconds = 0;
 async function syncFromCloud() {
   try {
     const resp = await fetch(FIREBASE_URL + '/sportprog.json?t=' + Date.now());
@@ -71,7 +81,7 @@ async function saveState() {
     await fetch(FIREBASE_URL + '/sportprog.json', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(appState)
     });
-  } catch (e) { alert('Ошибка связи с Firebase.'); }
+  } catch (e) { console.log('Ошибка сохранения в Firebase'); }
 }
 
 function startSnow() {
@@ -149,7 +159,10 @@ document.getElementById('login-submit-btn').addEventListener('click', async func
     if (appState.users[key]) { errEl.textContent = 'Этот никнейм уже занят!'; return; }
     if (code !== STUDENT_CODE && code !== ADMIN_CODE) { errEl.textContent = 'Неверный инвайт-код!'; return; }
     const role = code === ADMIN_CODE ? 'admin' : 'student';
-    appState.users[key] = { id: key, name: rawName, password: pass, role: role, solved: new Array(), joinedAt: new Date().toLocaleDateString('ru-RU'), banUntil: null, banReason: '' };
+    appState.users[key] = {
+      id: key, name: rawName, password: pass, role: role, solved: new Array(), langsUsed: new Array(),
+      joinedAt: new Date().toLocaleDateString('ru-RU'), banUntil: null, banReason: ''
+    };
     await saveState(); localStorage.setItem(SESSION_KEY, key); currentUser = appState.users[key]; enterPlatform();
   }
 });
@@ -174,6 +187,7 @@ document.getElementById('logout-btn').addEventListener('click', function() { loc
 document.querySelectorAll('.nav-btn').forEach(function(btn) {
   if (!btn.getAttribute('data-tab')) return;
   btn.addEventListener('click', function() {
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
     document.querySelectorAll('.nav-btn').forEach(function(b) { if (b.getAttribute('data-tab')) b.classList.remove('active'); });
     document.querySelectorAll('.tab-content').forEach(function(t) { t.classList.add('hidden'); });
     btn.classList.add('active'); document.getElementById('tab-' + btn.getAttribute('data-tab')).classList.remove('hidden'); renderAll();
@@ -181,16 +195,24 @@ document.querySelectorAll('.nav-btn').forEach(function(btn) {
 });
 
 document.getElementById('problem-search-input').addEventListener('input', renderTopics);
+document.getElementById('problem-filter-select').addEventListener('change', renderTopics);
 
 function renderTopics() {
   const container = document.getElementById('topics-list-view'); container.innerHTML = '';
   const query = document.getElementById('problem-search-input').value.trim().toLowerCase();
+  const filterMode = document.getElementById('problem-filter-select').value;
   const userSolved = currentUser ? currentUser.solved : new Array();
   const isAdmin = currentUser && currentUser.role === 'admin';
 
   appState.topics.forEach(function(topic) {
-    const filtered = topic.problems.filter(function(p) { return !query || p.title.toLowerCase().indexOf(query) !== -1; });
-    if (query && filtered.length === 0) return;
+    const filtered = topic.problems.filter(function(p) {
+      const matchName = !query || p.title.toLowerCase().indexOf(query) !== -1;
+      const isSol = userSolved.indexOf(p.id) !== -1;
+      if (filterMode === 'solved' && !isSol) return false;
+      if (filterMode === 'unsolved' && isSol) return false;
+      return matchName;
+    });
+    if ((query || filterMode !== 'all') && filtered.length === 0) return;
     let solvedCount = 0; topic.problems.forEach(function(p) { if (userSolved.indexOf(p.id) !== -1) solvedCount++; });
 
     const card = document.createElement('div'); card.className = 'glass-card topic-card';
@@ -235,16 +257,57 @@ const codeEditor = document.getElementById('code-editor');
 function autoResizeEditor() { codeEditor.style.height = 'auto'; codeEditor.style.height = Math.max(240, codeEditor.scrollHeight) + 'px'; }
 codeEditor.addEventListener('input', autoResizeEditor);
 document.getElementById('lang-select').addEventListener('change', function() { codeEditor.value = LANG_CONFIG[this.value].template; autoResizeEditor(); });
+document.getElementById('reset-code-btn').addEventListener('click', function() { codeEditor.value = LANG_CONFIG[document.getElementById('lang-select').value].template; autoResizeEditor(); });
+
+document.getElementById('tts-toggle-btn').addEventListener('click', function() {
+  if (!('speechSynthesis' in window)) { alert('Озвучка не поддерживается на этом устройстве.'); return; }
+  if (window.speechSynthesis.speaking) {
+    window.speechSynthesis.cancel();
+    this.textContent = '🔊 Озвучить условие';
+    return;
+  }
+  const textToRead = activeProblem ? (activeProblem.title + '. ' + activeProblem.statement) : '';
+  const utter = new SpeechSynthesisUtterance(textToRead);
+  utter.lang = 'ru-RU';
+  utter.rate = 0.98;
+  const btn = this;
+  utter.onend = function() { btn.textContent = '🔊 Озвучить условие'; };
+  utter.onerror = function() { btn.textContent = '🔊 Озвучить условие'; };
+  this.textContent = '⏹️ Остановить голос';
+  window.speechSynthesis.speak(utter);
+});
+
+document.getElementById('custom-run-toggle-btn').addEventListener('click', function() {
+  document.getElementById('custom-run-box').classList.toggle('hidden');
+});
 
 function openProblem(prob) {
   activeProblem = prob;
-  document.getElementById('topics-controls').classList.add('hidden'); document.getElementById('topics-list-view').classList.add('hidden');
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  document.getElementById('tts-toggle-btn').textContent = '🔊 Озвучить условие';
+  document.getElementById('topics-controls').classList.add('hidden');
+  document.getElementById('topics-list-view').classList.add('hidden');
   document.getElementById('problem-solve-view').classList.remove('hidden');
-  document.getElementById('solve-title').textContent = prob.title; document.getElementById('solve-statement').textContent = prob.statement;
+  document.getElementById('solve-title').textContent = prob.title;
+  document.getElementById('solve-statement').textContent = prob.statement;
   const first = prob.tests[0] || { input: '', output: '' };
-  document.getElementById('solve-sample-in').textContent = first.input; document.getElementById('solve-sample-out').textContent = first.output;
-  codeEditor.value = LANG_CONFIG[document.getElementById('lang-select').value].template; autoResizeEditor();
-  document.getElementById('verdict-box').classList.add('hidden'); renderSubmissionsHistory();
+  document.getElementById('solve-sample-in').textContent = first.input;
+  document.getElementById('solve-sample-out').textContent = first.output;
+  document.getElementById('custom-stdin-input').value = first.input;
+  codeEditor.value = LANG_CONFIG[document.getElementById('lang-select').value].template;
+  autoResizeEditor();
+  document.getElementById('verdict-box').classList.add('hidden');
+  renderSubmissionsHistory();
+
+  clearInterval(solveTimerInterval);
+  solveSeconds = 0;
+  document.getElementById('solve-stopwatch').textContent = '⏱️ 00:00';
+  solveTimerInterval = setInterval(function() {
+    solveSeconds++;
+    const mins = String(Math.floor(solveSeconds / 60)).padStart(2, '0');
+    const secs = String(solveSeconds % 60).padStart(2, '0');
+    document.getElementById('solve-stopwatch').textContent = '⏱️ ' + mins + ':' + secs;
+  }, 1000);
 }
 
 function renderSubmissionsHistory() {
@@ -255,27 +318,34 @@ function renderSubmissionsHistory() {
 }
 
 document.getElementById('back-to-topics-btn').addEventListener('click', function() {
-  document.getElementById('problem-solve-view').classList.add('hidden'); document.getElementById('topics-controls').classList.remove('hidden');
-  document.getElementById('topics-list-view').classList.remove('hidden'); renderTopics();
+  clearInterval(solveTimerInterval);
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  document.getElementById('problem-solve-view').classList.add('hidden');
+  document.getElementById('topics-controls').classList.remove('hidden');
+  document.getElementById('topics-list-view').classList.remove('hidden');
+  renderTopics();
 });
 
-function normalizeOutput(str) { return String(str || '').replace(/\r\n/g, '\n').split('\n').map(function(l) { return l.trimEnd(); }).join('\n').trim(); }
+function normalizeOutput(str) {
+  return String(str || '').replace(/\r\n/g, '\n').split('\n').map(function(l) { return l.trimEnd(); }).join('\n').trim();
+}
+
+function sleepMs(ms) { return new Promise(function(resolve) { setTimeout(resolve, ms); }); }
 
 function withTimeout(promise, ms, errText) {
   return Promise.race([promise, new Promise(function(_, reject) { setTimeout(function() { reject(errText); }, ms); })]);
 }
-
 let pyodideInstance = null;
 async function runPythonLocal(code, stdinText) {
   const cdnBase = 'https://cdn.' + 'jsdelivr.net/pyodide/v0.26.4/full/';
   if (typeof loadPyodide === 'undefined') {
     await withTimeout(new Promise(function(resolve, reject) {
       const s = document.createElement('script'); s.src = cdnBase + 'pyodide.js';
-      s.onload = resolve; s.onerror = function() { reject('Ошибка загрузки Python'); };
+      s.onload = resolve; s.onerror = function() { reject('Не удалось загрузить Python'); };
       document.head.appendChild(s);
     }), 15000, 'Тайм-аут загрузки Python');
   }
-  if (!pyodideInstance) pyodideInstance = await withTimeout(loadPyodide({ indexURL: cdnBase }), 20000, 'Тайм-аут инициализации Python');
+  if (!pyodideInstance) pyodideInstance = await withTimeout(loadPyodide({ indexURL: cdnBase }), 20000, 'Тайм-аут запуска Python');
   const lines = String(stdinText || '').replace(/\r\n/g, '\n').split('\n');
   let lineIdx = 0;
   pyodideInstance.setStdin({ stdin: function() { return lineIdx < lines.length ? lines[lineIdx++] : null; } });
@@ -296,82 +366,110 @@ function runJSLocal(code, stdinText) {
   });
 }
 
-let cachedCompilers = null;
-async function getBestCompiler(langKey) {
-  if (!cachedCompilers) {
-    const r = await withTimeout(fetch('https://wandbox.org' + '/api/list.json'), 8000, 'Timeout');
-    cachedCompilers = await r.json();
+let wandboxListCache = null;
+async function resolveWandboxCompiler(langKey) {
+  if (!wandboxListCache) {
+    const resp = await withTimeout(fetch('https://wandbox.org' + '/api/list.json'), 8000, 'Нет ответа от компилятора');
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    wandboxListCache = await resp.json();
   }
-  const prefixes = { python: 'cpython-3.', cpp: 'gcc-1', java: 'openjdk-jdk-' };
-  const pref = prefixes[langKey];
-  const found = cachedCompilers.find(function(c) { return c.name && c.name.indexOf(pref) === 0; });
-  return found ? found.name : (langKey === 'python' ? 'cpython-3.10.15' : (langKey === 'cpp' ? 'gcc-head' : 'openjdk-head'));
+  const rules = {
+    python: function(n) { return n.indexOf('cpython-3.1') === 0 && n.indexOf('head') === -1; },
+    cpp: function(n) { return (n.indexOf('gcc-13') === 0 || n.indexOf('gcc-12') === 0 || n.indexOf('gcc-11') === 0) && n.indexOf('head') === -1; },
+    java: function(n) { return (n.indexOf('openjdk-jdk-21') === 0 || n.indexOf('openjdk-jdk-17') === 0 || n.indexOf('openjdk-jdk-15') === 0) && n.indexOf('head') === -1; }
+  };
+  const match = wandboxListCache.find(function(item) { return item.name && rules[langKey](item.name); });
+  if (match) return match.name;
+  const fallback = { python: 'cpython-3.10.15', cpp: 'gcc-12.3.0', java: 'openjdk-jdk-17.0.5+8' };
+  return fallback[langKey];
 }
 
-async function runWandboxRemote(langKey, code, stdinText) {
-  const compName = await getBestCompiler(langKey);
+async function executeOnWandbox(langKey, rawCode, stdinText) {
+  const compilerName = await resolveWandboxCompiler(langKey);
+  let preparedCode = rawCode;
+  let options = '';
+  if (langKey === 'cpp') options = 'warning,gnu++20';
+  else if (langKey === 'java') {
+    preparedCode = rawCode.replace(/public\s+class\s+\w+/g, 'class Main');
+    if (preparedCode.indexOf('class Main') === -1 && preparedCode.indexOf('public static void main') !== -1) {
+      preparedCode = 'import java.util.*;\npublic class Main {\n' + preparedCode + '\n}';
+    }
+  }
+  const payload = { compiler: compilerName, code: preparedCode, stdin: stdinText };
+  if (options) payload.options = options;
+
   const resp = await withTimeout(fetch('https://wandbox.org' + '/api/compile.json', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ compiler: compName, code: code, stdin: stdinText })
-  }), 12000, 'Сервер компиляции не ответил');
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+  }), 15000, 'Сервер компиляции перегружен');
   if (!resp.ok) throw new Error('HTTP ' + resp.status);
   const data = await resp.json();
-  if (data.compiler_message && data.compiler_message.indexOf('Unknown compiler') !== -1) throw new Error('Unknown compiler');
-  return data;
+  if (data.compiler_error && data.compiler_error.trim() !== '') return { type: 'CE', message: data.compiler_error.trim() };
+  if (data.status !== '0' && data.status !== 0) return { type: 'RE', message: (data.program_error || data.compiler_message || 'Runtime Error').trim() };
+  return { type: 'OK', output: data.program_output || '' };
 }
+
+async function executeSingleTest(langKey, code, inputStr) {
+  if (langKey === 'javascript') return { type: 'OK', output: await runJSLocal(code, inputStr) };
+  if (langKey === 'python') {
+    try { return await executeOnWandbox('python', code, inputStr); }
+    catch (e) { return { type: 'OK', output: await runPythonLocal(code, inputStr) }; }
+  }
+  return await executeOnWandbox(langKey, code, inputStr);
+}
+
+document.getElementById('run-custom-btn').addEventListener('click', async function() {
+  const outPre = document.getElementById('custom-stdout-output');
+  const langKey = document.getElementById('lang-select').value;
+  outPre.textContent = '⏳ Выполнение...';
+  try {
+    const res = await executeSingleTest(langKey, codeEditor.value, document.getElementById('custom-stdin-input').value);
+    if (res.type === 'CE' || res.type === 'RE') outPre.textContent = 'Ошибка:\n' + res.message;
+    else outPre.textContent = res.output || '(пустой вывод)';
+  } catch (e) { outPre.textContent = 'Ошибка:\n' + String(e); }
+});
 
 document.getElementById('submit-code-btn').addEventListener('click', async function() {
   if (!activeProblem) return;
+  const submitBtn = document.getElementById('submit-code-btn');
   const verdictBox = document.getElementById('verdict-box');
-  verdictBox.className = 'verdict-box'; verdictBox.classList.remove('hidden');
+  submitBtn.disabled = true; verdictBox.className = 'verdict-box'; verdictBox.classList.remove('hidden');
   const langKey = document.getElementById('lang-select').value;
   const startTime = performance.now();
 
-  for (let i = 0; i < activeProblem.tests.length; i++) {
-    verdictBox.textContent = '⏳ Проверка теста #' + (i + 1) + ' из ' + activeProblem.tests.length + '...';
-    const test = activeProblem.tests[i];
-    let actualRaw = '';
-    try {
-      if (langKey === 'javascript') {
-        actualRaw = await runJSLocal(codeEditor.value, test.input);
-      } else if (langKey === 'python') {
-        try {
-          const rData = await runWandboxRemote('python', codeEditor.value, test.input);
-          if (rData.status !== '0' && rData.status !== 0) {
-            verdictBox.classList.add('verdict-err'); verdictBox.textContent = 'Runtime Error на тесте #' + (i + 1) + '\n' + (rData.program_error || '');
-            recordSubmission(langKey, 'Runtime Error'); return;
-          }
-          actualRaw = rData.program_output;
-        } catch (cloudErr) {
-          verdictBox.textContent = '⏳ Запуск локального Python...';
-          actualRaw = await runPythonLocal(codeEditor.value, test.input);
-        }
-      } else {
-        const data = await runWandboxRemote(langKey, codeEditor.value, test.input);
-        if (data.compiler_error) {
-          verdictBox.classList.add('verdict-err'); verdictBox.textContent = 'Compilation Error:\n' + data.compiler_error;
-          recordSubmission(langKey, 'Compilation Error'); return;
-        }
-        if (data.status !== '0' && data.status !== 0) {
-          verdictBox.classList.add('verdict-err'); verdictBox.textContent = 'Runtime Error на тесте #' + (i + 1) + '\n' + (data.program_error || '');
-          recordSubmission(langKey, 'Runtime Error'); return;
-        }
-        actualRaw = data.program_output;
+  try {
+    for (let i = 0; i < activeProblem.tests.length; i++) {
+      verdictBox.textContent = '⏳ Проверка: тест #' + (i + 1) + ' из ' + activeProblem.tests.length + '...';
+      if (i > 0 && langKey !== 'javascript') await sleepMs(400);
+      const res = await executeSingleTest(langKey, codeEditor.value, activeProblem.tests[i].input);
+      if (res.type === 'CE') {
+        verdictBox.classList.add('verdict-err'); verdictBox.textContent = 'Compilation Error:\n' + res.message;
+        recordSubmission(langKey, 'Compilation Error'); return;
       }
-      const actual = normalizeOutput(actualRaw); const expected = normalizeOutput(test.output);
+      if (res.type === 'RE') {
+        verdictBox.classList.add('verdict-err'); verdictBox.textContent = 'Runtime Error на тесте #' + (i + 1) + ':\n' + res.message;
+        recordSubmission(langKey, 'Runtime Error'); return;
+      }
+      const actual = normalizeOutput(res.output);
+      const expected = normalizeOutput(activeProblem.tests[i].output);
       if (actual !== expected) {
-        verdictBox.classList.add('verdict-err'); verdictBox.textContent = 'Wrong Answer на тесте #' + (i + 1) + '\nОжидалось: ' + expected + '\nПолучено: ' + actual;
+        verdictBox.classList.add('verdict-err');
+        verdictBox.textContent = 'Wrong Answer на тесте #' + (i + 1) + '\nОжидалось:\n' + expected + '\n\nПолучено:\n' + actual;
         recordSubmission(langKey, 'Wrong Answer (тест #' + (i + 1) + ')'); return;
       }
-    } catch (e) {
-      verdictBox.classList.add('verdict-err'); verdictBox.textContent = 'Ошибка проверки:\n' + String(e);
-      recordSubmission(langKey, 'Error'); return;
     }
-  }
-  const elapsed = Math.round(performance.now() - startTime);
-  verdictBox.classList.add('verdict-ok'); verdictBox.textContent = '✅ Accepted! (' + elapsed + ' мс)';
-  recordSubmission(langKey, '✅ Accepted (' + elapsed + ' мс)');
-  if (currentUser.solved.indexOf(activeProblem.id) === -1) { currentUser.solved.push(activeProblem.id); await saveState(); }
+    const elapsed = Math.round(performance.now() - startTime);
+    verdictBox.classList.add('verdict-ok');
+    verdictBox.textContent = '✅ Accepted! Все тесты пройдены (' + elapsed + ' мс)';
+    recordSubmission(langKey, '✅ Accepted (' + elapsed + ' мс)');
+
+    let changed = false;
+    if (currentUser.solved.indexOf(activeProblem.id) === -1) { currentUser.solved.push(activeProblem.id); changed = true; }
+    if (currentUser.langsUsed.indexOf(langKey) === -1) { currentUser.langsUsed.push(langKey); changed = true; }
+    if (changed) await saveState();
+  } catch (e) {
+    verdictBox.classList.add('verdict-err'); verdictBox.textContent = 'Ошибка проверки:\n' + String(e);
+    recordSubmission(langKey, 'Error');
+  } finally { submitBtn.disabled = false; }
 });
 
 function recordSubmission(lang, verdict) {
