@@ -5,10 +5,10 @@ const ADMIN_CODE = 'PRIME-ROOT-2026';
 const FIREBASE_URL = 'https://' + 'sportprog-66a38-default-rtdb' + '.firebaseio.com';
 
 const LANG_CONFIG = {
-  python: { language: 'python', version: '3.10.0', template: 'a, b = map(int, input().split())\nprint(a + b)\n' },
-  cpp: { language: 'c++', version: '10.2.0', template: '#include <iostream>\nusing namespace std;\nint main() { long long a, b; if (cin >> a >> b) cout << a + b << endl; return 0; }\n' },
-  java: { language: 'java', version: '15.0.2', template: 'import java.util.Scanner;\npublic class Main { public static void main(String[] args) { Scanner sc = new Scanner(System.in); if (sc.hasNextLong()) System.out.println(sc.nextLong() + sc.nextLong()); } }\n' },
-  javascript: { language: 'javascript', version: '18.15.0', template: 'const fs = require("fs");\nconst input = fs.readFileSync(0, "utf-8").trim().split(/\\s+/);\nif (input.length >= 2) console.log(Number(input[0]) + Number(input[1]));\n' }
+  python: { language: 'python', template: 'a, b = map(int, input().split())\nprint(a + b)\n' },
+  cpp: { language: 'c++', template: '#include <iostream>\nusing namespace std;\nint main() { long long a, b; if (cin >> a >> b) cout << a + b << endl; return 0; }\n' },
+  java: { language: 'java', template: 'import java.util.Scanner;\npublic class Main { public static void main(String[] args) { Scanner sc = new Scanner(System.in); if (sc.hasNextLong()) System.out.println(sc.nextLong() + sc.nextLong()); } }\n' },
+  javascript: { language: 'javascript', template: 'const fs = require("fs");\nconst input = fs.readFileSync(0, "utf-8").trim().split(/\\s+/);\nif (input.length >= 2) console.log(Number(input[0]) + Number(input[1]));\n' }
 };
 
 function createDefaultState() {
@@ -102,6 +102,7 @@ function startSnow() {
     snowActive = !snowActive; this.textContent = snowActive ? '❄️ Снег: ВКЛ' : '❄️ Снег: ВЫКЛ';
   });
 }
+
 function checkBanStatus(user) {
   if (!user || !user.banUntil) return false;
   if (user.banUntil === 'forever') return true;
@@ -116,7 +117,6 @@ function showBanScreen(user) {
   let timeStr = user.banUntil === 'forever' ? 'навсегда' : 'осталось ' + Math.ceil((user.banUntil - Date.now()) / 60000) + ' мин.';
   document.getElementById('ban-reason-text').textContent = 'Срок блокировки: ' + timeStr + '. ' + (user.banReason || '');
 }
-
 document.getElementById('ban-logout-btn').addEventListener('click', function() { localStorage.removeItem(SESSION_KEY); location.reload(); });
 
 document.getElementById('mode-login-btn').addEventListener('click', function() {
@@ -170,6 +170,7 @@ function enterPlatform() {
 }
 
 document.getElementById('logout-btn').addEventListener('click', function() { localStorage.removeItem(SESSION_KEY); currentUser = null; location.reload(); });
+
 document.querySelectorAll('.nav-btn').forEach(function(btn) {
   if (!btn.getAttribute('data-tab')) return;
   btn.addEventListener('click', function() {
@@ -230,9 +231,8 @@ function renderTopics() {
     container.appendChild(card);
   });
 }
-
 const codeEditor = document.getElementById('code-editor');
-function autoResizeEditor() { codeEditor.style.height = 'auto'; codeEditor.style.height = Math.max(280, codeEditor.scrollHeight) + 'px'; }
+function autoResizeEditor() { codeEditor.style.height = 'auto'; codeEditor.style.height = Math.max(240, codeEditor.scrollHeight) + 'px'; }
 codeEditor.addEventListener('input', autoResizeEditor);
 document.getElementById('lang-select').addEventListener('change', function() { codeEditor.value = LANG_CONFIG[this.value].template; autoResizeEditor(); });
 
@@ -261,48 +261,27 @@ document.getElementById('back-to-topics-btn').addEventListener('click', function
 
 function normalizeOutput(str) { return String(str || '').replace(/\r\n/g, '\n').split('\n').map(function(l) { return l.trimEnd(); }).join('\n').trim(); }
 
-let pyodideInstance = null;
-
 function withTimeout(promise, ms, errText) {
-  return Promise.race([
-    promise,
-    new Promise(function(_, reject) {
-      setTimeout(function() { reject(errText); }, ms);
-    })
-  ]);
+  return Promise.race([promise, new Promise(function(_, reject) { setTimeout(function() { reject(errText); }, ms); })]);
 }
 
+let pyodideInstance = null;
 async function runPythonLocal(code, stdinText) {
   const cdnBase = 'https://cdn.' + 'jsdelivr.net/pyodide/v0.26.4/full/';
   if (typeof loadPyodide === 'undefined') {
     await withTimeout(new Promise(function(resolve, reject) {
-      const s = document.createElement('script');
-      s.src = cdnBase + 'pyodide.js';
-      s.onload = resolve;
-      s.onerror = function() { reject('Ошибка загрузки Python. Проверьте интернет.'); };
+      const s = document.createElement('script'); s.src = cdnBase + 'pyodide.js';
+      s.onload = resolve; s.onerror = function() { reject('Ошибка загрузки Python'); };
       document.head.appendChild(s);
-    }), 15000, 'Тайм-аут загрузки Python (слабый интернет). Попробуйте снова.');
+    }), 15000, 'Тайм-аут загрузки Python');
   }
-  if (!pyodideInstance) {
-    pyodideInstance = await withTimeout(
-      loadPyodide({ indexURL: cdnBase }),
-      20000,
-      'Устройство не успело запустить Python. Попробуйте ещё раз.'
-    );
-  }
+  if (!pyodideInstance) pyodideInstance = await withTimeout(loadPyodide({ indexURL: cdnBase }), 20000, 'Тайм-аут инициализации Python');
   const lines = String(stdinText || '').replace(/\r\n/g, '\n').split('\n');
   let lineIdx = 0;
-  pyodideInstance.setStdin({
-    stdin: function() {
-      if (lineIdx < lines.length) return lines[lineIdx++];
-      return null;
-    }
-  });
+  pyodideInstance.setStdin({ stdin: function() { return lineIdx < lines.length ? lines[lineIdx++] : null; } });
   let outBuffer = '';
-  pyodideInstance.setStdout({
-    batched: function(text) { outBuffer += text + '\n'; }
-  });
-  await withTimeout(pyodideInstance.runPythonAsync(code), 4000, 'Time Limit Exceeded (превышено 4 сек)');
+  pyodideInstance.setStdout({ batched: function(text) { outBuffer += text + '\n'; } });
+  await withTimeout(pyodideInstance.runPythonAsync(code), 4000, 'Time Limit Exceeded (4 сек)');
   return outBuffer;
 }
 
@@ -312,31 +291,39 @@ function runJSLocal(code, stdinText) {
     const blob = new Blob([workerCode], { type: 'application/javascript' });
     const worker = new Worker(URL.createObjectURL(blob));
     const timer = setTimeout(function() { worker.terminate(); reject('Time Limit Exceeded (2 сек)'); }, 2000);
-    worker.onmessage = function(e) {
-      clearTimeout(timer); worker.terminate();
-      if (e.data.ok) resolve(e.data.out); else reject(e.data.err);
-    };
+    worker.onmessage = function(e) { clearTimeout(timer); worker.terminate(); if (e.data.ok) resolve(e.data.out); else reject(e.data.err); };
     worker.postMessage({ code: code, stdin: stdinText });
   });
 }
 
+let cachedCompilers = null;
+async function getBestCompiler(langKey) {
+  if (!cachedCompilers) {
+    const r = await withTimeout(fetch('https://wandbox.org' + '/api/list.json'), 8000, 'Timeout');
+    cachedCompilers = await r.json();
+  }
+  const prefixes = { python: 'cpython-3.', cpp: 'gcc-1', java: 'openjdk-jdk-' };
+  const pref = prefixes[langKey];
+  const found = cachedCompilers.find(function(c) { return c.name && c.name.indexOf(pref) === 0; });
+  return found ? found.name : (langKey === 'python' ? 'cpython-3.10.15' : (langKey === 'cpp' ? 'gcc-head' : 'openjdk-head'));
+}
+
 async function runWandboxRemote(langKey, code, stdinText) {
-  const compilerMap = { python: 'cpython-head', cpp: 'gcc-head', java: 'openjdk-head' };
+  const compName = await getBestCompiler(langKey);
   const resp = await withTimeout(fetch('https://wandbox.org' + '/api/compile.json', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ compiler: compilerMap[langKey], code: code, stdin: stdinText })
-  }), 12000, 'Сервер компиляции не ответил за 12 секунд.');
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ compiler: compName, code: code, stdin: stdinText })
+  }), 12000, 'Сервер компиляции не ответил');
   if (!resp.ok) throw new Error('HTTP ' + resp.status);
-  return await resp.json();
+  const data = await resp.json();
+  if (data.compiler_message && data.compiler_message.indexOf('Unknown compiler') !== -1) throw new Error('Unknown compiler');
+  return data;
 }
 
 document.getElementById('submit-code-btn').addEventListener('click', async function() {
   if (!activeProblem) return;
   const verdictBox = document.getElementById('verdict-box');
-  verdictBox.className = 'verdict-box';
-  verdictBox.classList.remove('hidden');
-
+  verdictBox.className = 'verdict-box'; verdictBox.classList.remove('hidden');
   const langKey = document.getElementById('lang-select').value;
   const startTime = performance.now();
 
@@ -344,66 +331,50 @@ document.getElementById('submit-code-btn').addEventListener('click', async funct
     verdictBox.textContent = '⏳ Проверка теста #' + (i + 1) + ' из ' + activeProblem.tests.length + '...';
     const test = activeProblem.tests[i];
     let actualRaw = '';
-
     try {
       if (langKey === 'javascript') {
         actualRaw = await runJSLocal(codeEditor.value, test.input);
       } else if (langKey === 'python') {
         try {
-          const remoteData = await runWandboxRemote('python', codeEditor.value, test.input);
-          if (remoteData.status !== '0' && remoteData.status !== 0) {
-            verdictBox.classList.add('verdict-err');
-            verdictBox.textContent = 'Runtime Error на тесте #' + (i + 1) + '\n' + (remoteData.program_error || '');
+          const rData = await runWandboxRemote('python', codeEditor.value, test.input);
+          if (rData.status !== '0' && rData.status !== 0) {
+            verdictBox.classList.add('verdict-err'); verdictBox.textContent = 'Runtime Error на тесте #' + (i + 1) + '\n' + (rData.program_error || '');
             recordSubmission(langKey, 'Runtime Error'); return;
           }
-          actualRaw = remoteData.program_output;
+          actualRaw = rData.program_output;
         } catch (cloudErr) {
-          verdictBox.textContent = '⏳ Облако занято, запуск локального Python...';
+          verdictBox.textContent = '⏳ Запуск локального Python...';
           actualRaw = await runPythonLocal(codeEditor.value, test.input);
         }
       } else {
         const data = await runWandboxRemote(langKey, codeEditor.value, test.input);
         if (data.compiler_error) {
-          verdictBox.classList.add('verdict-err');
-          verdictBox.textContent = 'Compilation Error:\n' + data.compiler_error;
+          verdictBox.classList.add('verdict-err'); verdictBox.textContent = 'Compilation Error:\n' + data.compiler_error;
           recordSubmission(langKey, 'Compilation Error'); return;
         }
         if (data.status !== '0' && data.status !== 0) {
-          verdictBox.classList.add('verdict-err');
-          verdictBox.textContent = 'Runtime Error на тесте #' + (i + 1) + '\n' + (data.program_error || '');
+          verdictBox.classList.add('verdict-err'); verdictBox.textContent = 'Runtime Error на тесте #' + (i + 1) + '\n' + (data.program_error || '');
           recordSubmission(langKey, 'Runtime Error'); return;
         }
         actualRaw = data.program_output;
       }
-
-      const actual = normalizeOutput(actualRaw);
-      const expected = normalizeOutput(test.output);
+      const actual = normalizeOutput(actualRaw); const expected = normalizeOutput(test.output);
       if (actual !== expected) {
-        verdictBox.classList.add('verdict-err');
-        verdictBox.textContent = 'Wrong Answer на тесте #' + (i + 1) + '\nОжидалось: ' + expected + '\nПолучено: ' + actual;
+        verdictBox.classList.add('verdict-err'); verdictBox.textContent = 'Wrong Answer на тесте #' + (i + 1) + '\nОжидалось: ' + expected + '\nПолучено: ' + actual;
         recordSubmission(langKey, 'Wrong Answer (тест #' + (i + 1) + ')'); return;
       }
     } catch (e) {
-      verdictBox.classList.add('verdict-err');
-      verdictBox.textContent = 'Ошибка проверки:\n' + String(e);
+      verdictBox.classList.add('verdict-err'); verdictBox.textContent = 'Ошибка проверки:\n' + String(e);
       recordSubmission(langKey, 'Error'); return;
     }
   }
-
   const elapsed = Math.round(performance.now() - startTime);
-  verdictBox.classList.add('verdict-ok');
-  verdictBox.textContent = '✅ Accepted! (' + elapsed + ' мс)';
+  verdictBox.classList.add('verdict-ok'); verdictBox.textContent = '✅ Accepted! (' + elapsed + ' мс)';
   recordSubmission(langKey, '✅ Accepted (' + elapsed + ' мс)');
-  if (currentUser.solved.indexOf(activeProblem.id) === -1) {
-    currentUser.solved.push(activeProblem.id);
-    await saveState();
-  }
+  if (currentUser.solved.indexOf(activeProblem.id) === -1) { currentUser.solved.push(activeProblem.id); await saveState(); }
 });
 
 function recordSubmission(lang, verdict) {
-  appState.submissions.unshift({
-    user: currentUser.name, probId: activeProblem.id, lang: lang,
-    verdict: verdict, time: new Date().toLocaleTimeString('ru-RU')
-  });
+  appState.submissions.unshift({ user: currentUser.name, probId: activeProblem.id, lang: lang, verdict: verdict, time: new Date().toLocaleTimeString('ru-RU') });
   saveState(); renderSubmissionsHistory();
 }
