@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>sportprog — Платформа спортивного программирования</title>
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
@@ -13,7 +13,7 @@
   <header class="app-header">
     <div class="logo-box">
       <svg class="neon-icon" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-      <span class="logo-text">sportprog</span>
+      <span class="logo-text snow-title">sportprog</span>
       <span class="season-tag">2026</span>
     </div>
     <div class="header-controls">
@@ -36,12 +36,12 @@
       <button id="ban-logout-btn" class="btn btn-outline full-width">Сменить аккаунт</button>
     </section>
 
-    <section id="login-screen" class="glass-card login-card">
+    <section id="login-screen" class="glass-card login-card frost-card">
       <div class="auth-tabs">
         <button id="mode-login-btn" class="nav-btn active">Вход</button>
         <button id="mode-reg-btn" class="nav-btn">Регистрация</button>
       </div>
-      <h1 id="auth-title">Вход в закрытый клуб</h1>
+      <h1 id="auth-title" class="snow-title">Вход в закрытый клуб</h1>
       <p id="auth-subtitle" class="subtitle">Введите ваш никнейм и личный пароль</p>
       <div class="form-group">
         <label for="login-username">Никнейм участника</label>
@@ -60,32 +60,14 @@
     </section>
 
     <section id="main-app" class="hidden">
-      <div id="duo-reminder-card" class="glass-card duo-card mb-16">
-        <div class="duo-top">
-          <div class="duo-mascot">
-            <svg class="neon-icon neon-icon-lg" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
-          </div>
-          <div style="flex:1;">
-            <div class="topic-header" style="margin-bottom:4px;">
-              <strong id="duo-streak-title">Ударный режим: 1 день</strong>
-              <span id="duo-next-lesson" class="user-badge">Занятие по расписанию</span>
-            </div>
-            <p id="duo-reminder-text" class="subtitle" style="margin:0;">Не теряй темп! Реши хотя бы 1 задачу сегодня, чтобы сохранить серию.</p>
-          </div>
-        </div>
-        <div class="duo-progress-wrap mt-12">
-          <div id="duo-progress-bar" class="duo-progress-fill" style="width: 0%;"></div>
-        </div>
-      </div>
-
-      <div id="contest-banner" class="glass-card contest-banner mb-16 hidden">
+      <div id="contest-banner" class="glass-card frost-card contest-banner mb-16 hidden">
         <div class="topic-header" style="margin-bottom:0;">
           <div class="action-row">
             <span class="user-badge">
               <svg class="neon-icon" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
               КОНТЕСТ
             </span>
-            <strong id="contest-banner-title"></strong>
+            <strong id="contest-banner-title" class="snow-title"></strong>
           </div>
           <div id="contest-countdown" class="countdown-box"></div>
         </div>
@@ -113,7 +95,7 @@
           Админка
         </button>
       </nav>
-<div id="tab-problems" class="tab-content active">
+ <div id="tab-problems" class="tab-content active">
         <div id="topics-controls" class="mb-16 action-row">
           <input type="text" id="problem-search-input" style="flex:2; margin:0;" placeholder="Поиск задачи по названию...">
           <select id="problem-filter-select" style="flex:1; margin:0;">
@@ -138,7 +120,7 @@
 
           <div class="solve-grid">
             <div class="glass-card">
-              <h2 id="solve-title"></h2>
+              <h2 id="solve-title" class="snow-title"></h2>
               <div id="solve-statement" class="statement-text"></div>
               <h3>Пример теста</h3>
               <div class="sample-box">
@@ -195,7 +177,7 @@
 
       <div id="tab-chat" class="tab-content hidden">
         <div class="glass-card">
-          <h3>Общий чат кружка</h3>
+          <h3 class="snow-title">Общий чат кружка</h3>
           <div id="chat-messages" class="chat-box mt-12"></div>
           <div class="action-row mt-12">
             <input type="text" id="chat-input" style="flex:1; margin:0;" placeholder="Написать сообщение...">
@@ -205,8 +187,8 @@
       </div>
 
       <div id="tab-rating" class="tab-content hidden">
-        <div class="glass-card">
-          <h2 class="title-with-icon">
+        <div class="glass-card frost-card">
+          <h2 class="title-with-icon snow-title">
             <svg class="neon-icon" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
             Таблица лидеров
           </h2>
@@ -218,21 +200,24 @@
           </table>
         </div>
       </div>
-  <div id="tab-settings" class="tab-content hidden">
+<div id="tab-settings" class="tab-content hidden">
         <div class="sub-nav mb-16">
           <button class="sub-btn active" data-subtab="sub-profile">Профиль</button>
           <button class="sub-btn" data-subtab="sub-friends">Друзья</button>
           <button class="sub-btn" data-subtab="sub-schedule">Расписание</button>
           <button class="sub-btn" data-subtab="sub-media">Новости и Материалы</button>
-          <button class="sub-btn" data-subtab="sub-prefs">Звук и Экран</button>
+          <button class="sub-btn" data-subtab="sub-prefs">Звук и Уведомления</button>
         </div>
 
         <div id="sub-profile" class="sub-content">
-          <div class="glass-card mb-16">
+          <div class="glass-card frost-card mb-16">
             <div class="topic-header">
-              <div>
-                <h2 id="profile-name"></h2>
-                <p id="profile-role" class="subtitle" style="margin-bottom:0;"></p>
+              <div class="action-row" style="gap:14px;">
+                <div id="profile-avatar-preview" class="avatar-circle avatar-lg"></div>
+                <div>
+                  <h2 id="profile-name" class="snow-title"></h2>
+                  <p id="profile-role" class="subtitle" style="margin-bottom:0;"></p>
+                </div>
               </div>
               <span id="profile-rank-badge" class="user-badge"></span>
             </div>
@@ -258,7 +243,26 @@
           </div>
 
           <div class="glass-card mb-16">
-            <h3>Достижения</h3>
+            <h3 class="snow-title">Выбор аватарки профиля</h3>
+            <p class="subtitle">Выберите неоновый значок или загрузите своё фото</p>
+            <div id="avatar-picker-grid" class="avatar-grid mt-12"></div>
+            <div class="action-row mt-12">
+              <label for="avatar-file-input" class="btn btn-outline btn-sm" style="cursor:pointer; margin:0;">Загрузить фото с устройства</label>
+              <input type="file" id="avatar-file-input" accept="image/*" class="hidden">
+            </div>
+          </div>
+
+          <div class="glass-card mb-16">
+            <h3 class="snow-title">Привязка электронной почты</h3>
+            <p class="subtitle" id="email-bind-status">Почта не привязана</p>
+            <div class="action-row mt-12">
+              <input type="email" id="profile-email-input" style="flex:1; margin:0;" placeholder="example@mail.ru">
+              <button id="profile-email-save-btn" class="btn btn-primary">Привязать почту</button>
+            </div>
+          </div>
+
+          <div class="glass-card mb-16">
+            <h3 class="snow-title">Достижения</h3>
             <div class="cards-grid mt-12" id="profile-achievements-grid"></div>
           </div>
 
@@ -270,7 +274,7 @@
 
         <div id="sub-friends" class="sub-content hidden">
           <div class="glass-card mb-16">
-            <h3>Поиск и добавление друзей по имени</h3>
+            <h3 class="snow-title">Поиск и добавление друзей по имени</h3>
             <div class="action-row mt-12">
               <input type="text" id="friend-search-input" style="flex:1; margin:0;" placeholder="Введите имя или ник участника...">
               <button id="friend-add-btn" class="btn btn-primary">+ Добавить</button>
@@ -291,8 +295,8 @@
         </div>
 
         <div id="sub-schedule" class="sub-content hidden">
-          <div class="glass-card">
-            <h3>Расписание занятий кружка</h3>
+          <div class="glass-card frost-card">
+            <h3 class="snow-title">Расписание занятий кружка</h3>
             <p class="subtitle">Актуальные дни тренировок и разборов олимпиадных задач</p>
             <div id="schedule-list" class="mt-12"></div>
           </div>
@@ -315,7 +319,7 @@
 
         <div id="sub-prefs" class="sub-content hidden">
           <div class="glass-card">
-            <h3>Настройки звука и оформления</h3>
+            <h3 class="snow-title">Звук, оформление и внешние напоминания</h3>
             <div class="settings-list mt-12">
               <div class="setting-row">
                 <div>
@@ -333,6 +337,13 @@
               </div>
               <div class="setting-row">
                 <div>
+                  <strong>Push-напоминания как в Duolingo</strong>
+                  <div class="subtitle" style="margin:2px 0 0;" id="push-status-text">Уведомления на экран телефона о стрике и занятиях</div>
+                </div>
+                <button id="setting-push-btn" class="btn btn-outline btn-sm">Включить</button>
+              </div>
+              <div class="setting-row">
+                <div>
                   <strong>Проверка голоса озвучки</strong>
                   <div class="subtitle" style="margin:2px 0 0;" id="tts-voice-name">Живой русский диктор</div>
                 </div>
@@ -342,8 +353,7 @@
           </div>
         </div>
       </div>
-
-      <div id="tab-admin" class="tab-content hidden">
+ <div id="tab-admin" class="tab-content hidden">
         <div class="admin-grid">
           <div class="glass-card">
             <h3>1. Тема (Создать / Изменить)</h3>
@@ -418,8 +428,8 @@
   </div>
 
   <footer class="app-footer">создатель:primetoplenoe</footer>
-  <script src="app-core.js?v=12"></script>
-  <script src="app-extra.js?v=12"></script>
+  <script src="app-core.js?v=13"></script>
+  <script src="app-extra.js?v=13"></script>
   <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>
