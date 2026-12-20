@@ -1,5 +1,5 @@
-const STORAGE_KEY = 'sportprog_db_v12';
-const SESSION_KEY = 'sportprog_session_v12';
+const STORAGE_KEY = 'sportprog_db_v13';
+const SESSION_KEY = 'sportprog_session_v13';
 const STUDENT_CODE = 'CLUB2026';
 const ADMIN_CODE = 'PRIME-ROOT-2026';
 const FIREBASE_URL = 'https://' + 'sportprog-66a38-default-rtdb' + '.firebaseio.com';
@@ -44,6 +44,9 @@ function normalizeState(raw) {
     if (!Array.isArray(u.friends)) u.friends = new Array();
     if (!Array.isArray(u.friendRequests)) u.friendRequests = new Array();
     if (typeof u.streak !== 'number') u.streak = 1;
+    if (typeof u.avatarId !== 'string') u.avatarId = 'bolt';
+    if (typeof u.avatarUrl !== 'string') u.avatarUrl = '';
+    if (typeof u.email !== 'string') u.email = '';
   });
   if (!Array.isArray(s.news)) s.news = new Array();
   if (!Array.isArray(s.presentations)) s.presentations = new Array();
@@ -98,12 +101,14 @@ function startSnow() {
   let flakes = new Array();
   function initSnow() {
     canvas.width = window.innerWidth; canvas.height = window.innerHeight; flakes = new Array();
-    for (let i = 0; i < 100; i++) flakes.push({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, r: Math.random() * 2.8 + 1.4, speedY: Math.random() * 1.3 + 0.5, drift: Math.random() * 2 });
+    for (let i = 0; i < 110; i++) {
+      flakes.push({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, r: Math.random() * 2.8 + 1.4, speedY: Math.random() * 1.3 + 0.5, drift: Math.random() * 2 });
+    }
   }
   function drawSnow() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (snowActive) {
-      ctx.save(); ctx.fillStyle = 'rgba(224, 242, 254, 0.88)'; ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = 8; ctx.beginPath();
+      ctx.save(); ctx.fillStyle = 'rgba(224, 242, 254, 0.9)'; ctx.shadowColor = '#bae6fd'; ctx.shadowBlur = 9; ctx.beginPath();
       for (let i = 0; i < flakes.length; i++) {
         const f = flakes.at(i); ctx.moveTo(f.x, f.y); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
         f.y += f.speedY; f.x += Math.sin(f.y * 0.015 + f.drift) * 0.5;
@@ -130,7 +135,6 @@ function showBanScreen(user) {
   let timeStr = user.banUntil === 'forever' ? 'навсегда' : 'осталось ' + Math.ceil((user.banUntil - Date.now()) / 60000) + ' мин.';
   document.getElementById('ban-reason-text').textContent = 'Срок блокировки: ' + timeStr + '. ' + (user.banReason || '');
 }
-
 document.getElementById('ban-logout-btn').addEventListener('click', function() { localStorage.removeItem(SESSION_KEY); location.reload(); });
 
 document.getElementById('mode-login-btn').addEventListener('click', function() {
@@ -167,11 +171,13 @@ document.getElementById('login-submit-btn').addEventListener('click', async func
     appState.users[key] = {
       id: key, name: rawName, password: pass, role: role, solved: new Array(), langsUsed: new Array(),
       friends: new Array(), friendRequests: new Array(), streak: 1, lastActiveDate: todayStr,
-      solvedTodayDate: '', solvedTodayCount: 0, joinedAt: new Date().toLocaleDateString('ru-RU'), banUntil: null, banReason: ''
+      solvedTodayDate: '', solvedTodayCount: 0, avatarId: 'bolt', avatarUrl: '', email: '',
+      joinedAt: new Date().toLocaleDateString('ru-RU'), banUntil: null, banReason: ''
     };
     await saveState(); localStorage.setItem(SESSION_KEY, key); currentUser = appState.users[key]; enterPlatform();
   }
 });
+
 function updateDailyStreak(user) {
   if (!user) return;
   const today = new Date().toISOString().slice(0, 10);
@@ -215,7 +221,6 @@ document.querySelectorAll('.nav-btn').forEach(function(btn) {
     btn.classList.add('active'); document.getElementById('tab-' + btn.getAttribute('data-tab')).classList.remove('hidden'); renderAll();
   });
 });
-
 document.getElementById('problem-search-input').addEventListener('input', renderTopics);
 document.getElementById('problem-filter-select').addEventListener('change', renderTopics);
 
@@ -239,7 +244,7 @@ function renderTopics() {
 
     const card = document.createElement('div'); card.className = 'glass-card topic-card';
     const header = document.createElement('div'); header.className = 'topic-header';
-    const title = document.createElement('h2'); title.textContent = topic.title;
+    const title = document.createElement('h2'); title.className = 'snow-title'; title.textContent = topic.title;
     const rightBox = document.createElement('div'); rightBox.className = 'action-row';
     const counter = document.createElement('span'); counter.className = 'user-badge'; counter.textContent = 'Сдано: ' + solvedCount + ' / ' + topic.problems.length;
     rightBox.appendChild(counter);
@@ -262,7 +267,7 @@ function renderTopics() {
       const pAct = document.createElement('div'); pAct.className = 'action-row';
       const isDone = userSolved.indexOf(prob.id) !== -1;
       const pStat = document.createElement('span'); pStat.style.cursor = 'pointer';
-      pStat.style.color = isDone ? '#38bdf8' : '#7dd3fc';
+      pStat.style.color = isDone ? '#e0f2fe' : '#7dd3fc';
       pStat.textContent = isDone ? 'Решено ✓' : 'Решить →';
       pStat.addEventListener('click', function() { openProblem(prob); });
       pAct.appendChild(pStat);
@@ -278,6 +283,7 @@ function renderTopics() {
     container.appendChild(card);
   });
 }
+
 function getBestRussianVoice() {
   if (!('speechSynthesis' in window)) return null;
   const voices = window.speechSynthesis.getVoices();
@@ -324,7 +330,6 @@ function speakNaturalRussian(text, onFinish) {
   }
   speakNext();
 }
-
 const codeEditor = document.getElementById('code-editor');
 function autoResizeEditor() { codeEditor.style.height = 'auto'; codeEditor.style.height = Math.max(240, codeEditor.scrollHeight) + 'px'; }
 codeEditor.addEventListener('input', autoResizeEditor);
@@ -392,6 +397,7 @@ document.getElementById('back-to-topics-btn').addEventListener('click', function
   document.getElementById('topics-list-view').classList.remove('hidden');
   renderTopics();
 });
+
 function normalizeOutput(str) {
   return String(str || '').replace(/\r\n/g, '\n').split('\n').map(function(l) { return l.trimEnd(); }).join('\n').trim();
 }
@@ -432,7 +438,6 @@ function runJSLocal(code, stdinText) {
     worker.postMessage({ code: code, stdin: stdinText });
   });
 }
-
 async function runOnGodbolt(langKey, rawCode, stdinText) {
   const map = {
     cpp: { id: 'g132', flags: '-O2 -std=c++20' },
