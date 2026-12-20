@@ -8,7 +8,6 @@ document.querySelectorAll('.sub-btn').forEach(function(btn) {
     renderAll();
   });
 });
-
 let audioCtx = null;
 let musicPlaying = false;
 let musicTimer = null;
@@ -57,6 +56,7 @@ function toggleHolidayMusic() {
   }
   playNextNote();
 }
+
 document.getElementById('setting-music-btn').addEventListener('click', toggleHolidayMusic);
 
 document.getElementById('setting-snow-btn').addEventListener('click', function() {
@@ -68,20 +68,139 @@ document.getElementById('setting-snow-btn').addEventListener('click', function()
 document.getElementById('setting-tts-test-btn').addEventListener('click', function() {
   speakNaturalRussian('Привет! Голосовой помощник платформы спортпрог готов читать условия олимпиадных задач.');
 });
+let pushRemindersEnabled = localStorage.getItem('sportprog_push_enabled') === '1';
 
-function renderDuoWidget() {
+function updateExternalWidgetTitle() {
   if (!currentUser) return;
   const streak = currentUser.streak || 1;
   const solvedToday = currentUser.solvedTodayCount || 0;
-  document.getElementById('duo-streak-title').textContent = 'Ударный режим: ' + streak + ' дн.';
   const nextSch = appState.schedule.at(0);
-  document.getElementById('duo-next-lesson').textContent = nextSch ? ('Занятие: ' + nextSch.day) : 'Тренировка открыта';
-  const pct = Math.min(100, Math.round((solvedToday / 2) * 100));
-  document.getElementById('duo-progress-bar').style.width = pct + '%';
-  document.getElementById('duo-reminder-text').textContent = solvedToday >= 2
-    ? 'Дневная цель выполнена (' + solvedToday + '/2 задач)! Так держать!'
-    : 'Решено сегодня: ' + solvedToday + ' из 2 задач. Реши ещё, чтобы прокачать серию!';
+  const schText = nextSch ? (' | Занятие: ' + nextSch.day) : '';
+  document.title = '🔥 ' + streak + ' дн. (' + solvedToday + '/2) — sportprog' + schText;
 }
+
+function sendExternalNotification(title, body) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  try {
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.ready.then(function(reg) {
+        reg.showNotification(title, { body: body, tag: 'sportprog-reminder' });
+      });
+    } else {
+      new Notification(title, { body: body });
+    }
+  } catch (e) {}
+}
+
+function updatePushButtonUI() {
+  const btn = document.getElementById('setting-push-btn');
+  const txt = document.getElementById('push-status-text');
+  if (!btn || !txt) return;
+  if (!('Notification' in window)) {
+    btn.textContent = 'Недоступно'; btn.disabled = true; return;
+  }
+  if (Notification.permission === 'granted' && pushRemindersEnabled) {
+    btn.textContent = 'ВКЛ'; btn.className = 'btn btn-primary btn-sm';
+    txt.textContent = 'Внешние напоминания о стрике и занятиях активны';
+  } else {
+    btn.textContent = 'Включить'; btn.className = 'btn btn-outline btn-sm';
+    txt.textContent = 'Уведомления на экран телефона о стрике и занятиях';
+  }
+}
+
+document.getElementById('setting-push-btn').addEventListener('click', async function() {
+  if (!('Notification' in window)) { alert('Уведомления не поддерживаются этим браузером.'); return; }
+  if (Notification.permission === 'granted' && pushRemindersEnabled) {
+    pushRemindersEnabled = false;
+    localStorage.setItem('sportprog_push_enabled', '0');
+    updatePushButtonUI();
+    return;
+  }
+  const perm = await Notification.requestPermission();
+  if (perm === 'granted') {
+    pushRemindersEnabled = true;
+    localStorage.setItem('sportprog_push_enabled', '1');
+    updatePushButtonUI();
+    const nextSch = appState.schedule.at(0);
+    const msg = nextSch
+      ? ('Ваш стрик: ' + (currentUser.streak || 1) + ' дн.! Ближайшее занятие: ' + nextSch.day + ' — ' + nextSch.topic)
+      : ('Ваш стрик: ' + (currentUser.streak || 1) + ' дн.! Не забудьте решить 2 задачи сегодня.');
+    sendExternalNotification('sportprog — Напоминание о тренировке', msg);
+  } else {
+    alert('Разрешите уведомления в настройках браузера/телефона.');
+  }
+});
+const AVATAR_PRESETS = new Array(
+  { id: 'bolt', svg: '<svg class="neon-icon" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>' },
+  { id: 'snow', svg: '<svg class="neon-icon" viewBox="0 0 24 24"><line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/><line x1="19.07" y1="4.93" x2="4.93" y2="19.07"/></svg>' },
+  { id: 'code', svg: '<svg class="neon-icon" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>' },
+  { id: 'crown', svg: '<svg class="neon-icon" viewBox="0 0 24 24"><path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>' },
+  { id: 'flame', svg: '<svg class="neon-icon" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>' },
+  { id: 'star', svg: '<svg class="neon-icon" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>' },
+  { id: 'shield', svg: '<svg class="neon-icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>' },
+  { id: 'cpu', svg: '<svg class="neon-icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg>' }
+);
+
+function getUserAvatarHTML(user, isLarge) {
+  const cls = 'avatar-circle' + (isLarge ? ' avatar-lg' : '');
+  if (user && user.avatarUrl) {
+    return '<span class="' + cls + '"><img src="' + user.avatarUrl + '" alt="avatar"></span>';
+  }
+  const presetId = (user && user.avatarId) ? user.avatarId : 'bolt';
+  const found = AVATAR_PRESETS.find(function(p) { return p.id === presetId; }) || AVATAR_PRESETS.at(0);
+  return '<span class="' + cls + '">' + found.svg + '</span>';
+}
+
+function renderAvatarPicker() {
+  const grid = document.getElementById('avatar-picker-grid');
+  if (!grid || !currentUser) return;
+  grid.innerHTML = '';
+  AVATAR_PRESETS.forEach(function(preset) {
+    const btn = document.createElement('div');
+    const isSelected = !currentUser.avatarUrl && (currentUser.avatarId || 'bolt') === preset.id;
+    btn.className = 'avatar-option' + (isSelected ? ' selected' : '');
+    btn.innerHTML = preset.svg;
+    btn.addEventListener('click', async function() {
+      currentUser.avatarId = preset.id;
+      currentUser.avatarUrl = '';
+      await saveState();
+      renderAll();
+    });
+    grid.appendChild(btn);
+  });
+}
+
+document.getElementById('avatar-file-input').addEventListener('change', function() {
+  const file = this.files ? this.files.item(0) : null;
+  if (!file || !currentUser) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = new Image();
+    img.onload = async function() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 128; canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, 128, 128);
+      currentUser.avatarUrl = canvas.toDataURL('image/jpeg', 0.82);
+      await saveState();
+      renderAll();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+document.getElementById('profile-email-save-btn').addEventListener('click', async function() {
+  if (!currentUser) return;
+  const emailVal = document.getElementById('profile-email-input').value.trim();
+  if (!emailVal || emailVal.indexOf('@') === -1 || emailVal.indexOf('.') === -1) {
+    alert('Введите корректный адрес электронной почты!');
+    return;
+  }
+  currentUser.email = emailVal;
+  await saveState();
+  renderProfile();
+  alert('Почта ' + emailVal + ' успешно привязана к аккаунту!');
+});
 
 function getRankTitle(count) {
   if (count >= 25) return 'Гроссмейстер';
@@ -90,6 +209,7 @@ function getRankTitle(count) {
   if (count >= 3) return 'Ученик';
   return 'Новичок';
 }
+
 function getAchievementsList(user) {
   const solvedLen = user.solved ? user.solved.length : 0;
   const langsLen = user.langsUsed ? user.langsUsed.length : 0;
@@ -102,7 +222,8 @@ function getAchievementsList(user) {
     { title: 'Легенда клуба', desc: 'Решить 25 задач', unlocked: solvedLen >= 25 },
     { title: 'Полиглот кода', desc: 'Сдать задачи на 2+ языках', unlocked: langsLen >= 2 },
     { title: 'Командный игрок', desc: 'Добавить хотя бы 1 друга', unlocked: friendsLen >= 1 },
-    { title: 'Огненный стрик', desc: 'Заниматься 3 дня подряд', unlocked: streakNum >= 3 }
+    { title: 'Огненный стрик', desc: 'Заниматься 3 дня подряд', unlocked: streakNum >= 3 },
+    { title: 'Почтовый статус', desc: 'Привязать почту к аккаунту', unlocked: Boolean(user.email) }
   );
 }
 
@@ -111,6 +232,11 @@ function renderProfile() {
   let totalProbs = 0; appState.topics.forEach(function(t) { totalProbs += t.problems.length; });
   const solvedCount = currentUser.solved ? currentUser.solved.length : 0;
 
+  const avPrev = document.getElementById('profile-avatar-preview');
+  if (avPrev) {
+    avPrev.outerHTML = getUserAvatarHTML(currentUser, true).replace('class="', 'id="profile-avatar-preview" class="');
+  }
+
   document.getElementById('profile-name').textContent = currentUser.name;
   document.getElementById('profile-role').textContent = (currentUser.role === 'admin' ? 'Администратор' : 'Участник') + ' • В клубе с ' + (currentUser.joinedAt || '2026');
   document.getElementById('profile-rank-badge').textContent = getRankTitle(solvedCount);
@@ -118,6 +244,19 @@ function renderProfile() {
   document.getElementById('profile-streak-count').textContent = String(currentUser.streak || 1);
   document.getElementById('profile-friends-count').textContent = String(currentUser.friends ? currentUser.friends.length : 0);
   document.getElementById('profile-langs').textContent = (currentUser.langsUsed && currentUser.langsUsed.length) ? currentUser.langsUsed.join(', ') : '—';
+
+  const emailStatus = document.getElementById('email-bind-status');
+  const emailInp = document.getElementById('profile-email-input');
+  if (currentUser.email) {
+    emailStatus.textContent = 'Привязана почта: ' + currentUser.email + ' ✓';
+    emailStatus.style.color = '#7dd3fc';
+    if (document.activeElement !== emailInp) emailInp.value = currentUser.email;
+  } else {
+    emailStatus.textContent = 'Почта не привязана';
+    emailStatus.style.color = '#94a3b8';
+  }
+
+  renderAvatarPicker();
 
   const achGrid = document.getElementById('profile-achievements-grid');
   achGrid.innerHTML = '';
@@ -170,13 +309,14 @@ document.getElementById('friend-search-input').addEventListener('input', functio
   });
   matches.slice(0, 6).forEach(function(u) {
     const row = document.createElement('div'); row.className = 'problem-item';
-    const lbl = document.createElement('span'); lbl.textContent = u.name + ' (' + getRankTitle(u.solved.length) + ')';
+    const left = document.createElement('div'); left.className = 'action-row';
+    left.innerHTML = getUserAvatarHTML(u, false) + '<span>' + u.name + ' (' + getRankTitle(u.solved.length) + ')</span>';
     const btn = document.createElement('button'); btn.className = 'btn btn-outline btn-sm';
     const isFriend = currentUser.friends.indexOf(u.id) !== -1;
     btn.textContent = isFriend ? 'В друзьях ✓' : '+ Добавить';
     btn.disabled = isFriend;
     btn.addEventListener('click', function() { sendFriendRequestTo(u.id); });
-    row.appendChild(lbl); row.appendChild(btn); resBox.appendChild(row);
+    row.appendChild(left); row.appendChild(btn); resBox.appendChild(row);
   });
 });
 
@@ -200,7 +340,8 @@ function renderFriends() {
       const sender = appState.users[senderKey];
       if (!sender) return;
       const row = document.createElement('div'); row.className = 'problem-item';
-      const span = document.createElement('span'); span.textContent = sender.name + ' хочет добавить вас в друзья';
+      const span = document.createElement('div'); span.className = 'action-row';
+      span.innerHTML = getUserAvatarHTML(sender, false) + '<span>' + sender.name + ' хочет добавить вас в друзья</span>';
       const btns = document.createElement('div'); btns.className = 'action-row';
       const acc = document.createElement('button'); acc.className = 'btn btn-primary btn-sm'; acc.textContent = 'Принять';
       acc.addEventListener('click', async function() {
@@ -233,9 +374,10 @@ function renderFriends() {
     const solvedNum = fUser.solved ? fUser.solved.length : 0;
     const card = document.createElement('div'); card.className = 'glass-card';
     const top = document.createElement('div'); top.className = 'topic-header';
-    const h3 = document.createElement('h3'); h3.textContent = fUser.name;
+    const left = document.createElement('div'); left.className = 'action-row';
+    left.innerHTML = getUserAvatarHTML(fUser, false) + '<h3>' + fUser.name + '</h3>';
     const badge = document.createElement('span'); badge.className = 'user-badge'; badge.textContent = getRankTitle(solvedNum);
-    top.appendChild(h3); top.appendChild(badge);
+    top.appendChild(left); top.appendChild(badge);
     const info = document.createElement('p'); info.className = 'subtitle'; info.style.marginBottom = '10px';
     info.textContent = 'Решено: ' + solvedNum + ' | Стрик: ' + (fUser.streak || 1) + ' дн.';
     const del = document.createElement('button'); del.className = 'btn btn-danger btn-sm'; del.textContent = 'Удалить';
@@ -248,9 +390,9 @@ function renderFriends() {
     card.appendChild(top); card.appendChild(info); card.appendChild(del); fList.appendChild(card);
   });
 }
-
 function renderAll() {
-  renderDuoWidget();
+  updateExternalWidgetTitle();
+  updatePushButtonUI();
   renderTopics();
   renderContest();
   renderSchedule();
@@ -287,14 +429,14 @@ function renderSchedule() {
   appState.schedule.forEach(function(item) {
     const row = document.createElement('div'); row.className = 'problem-item';
     const info = document.createElement('div');
-    const dayEl = document.createElement('strong'); dayEl.style.color = '#38bdf8'; dayEl.textContent = item.day + ' — ';
+    const dayEl = document.createElement('strong'); dayEl.style.color = '#7dd3fc'; dayEl.textContent = item.day + ' — ';
     const topEl = document.createElement('span'); topEl.textContent = item.topic;
     info.appendChild(dayEl); info.appendChild(topEl); row.appendChild(info);
     if (isAdmin) {
       const del = document.createElement('button'); del.className = 'btn btn-danger btn-sm'; del.textContent = '✕';
       del.addEventListener('click', async function() {
         appState.schedule = appState.schedule.filter(function(x) { return x.id !== item.id; });
-        await saveState(); renderSchedule(); renderDuoWidget();
+        await saveState(); renderSchedule(); updateExternalWidgetTitle();
       });
       row.appendChild(del);
     }
@@ -355,7 +497,6 @@ function renderSocials() {
     box.appendChild(row);
   });
 }
-
 function renderRating() {
   const tbody = document.getElementById('rating-tbody'); tbody.innerHTML = '';
   const users = Object.values(appState.users).filter(function(u) { return u.role !== 'admin'; });
@@ -364,13 +505,14 @@ function renderRating() {
     const tr = document.createElement('tr');
     const solvedNum = u.solved ? u.solved.length : 0;
     const c1 = document.createElement('td'); c1.textContent = String(idx + 1);
-    const c2 = document.createElement('td'); c2.textContent = u.name;
+    const c2 = document.createElement('td'); c2.innerHTML = '<div class="action-row">' + getUserAvatarHTML(u, false) + '<span>' + u.name + '</span></div>';
     const c3 = document.createElement('td'); c3.textContent = getRankTitle(solvedNum);
     const c4 = document.createElement('td'); c4.textContent = (u.streak || 1) + ' дн.';
     const c5 = document.createElement('td'); c5.textContent = String(solvedNum);
     tr.appendChild(c1); tr.appendChild(c2); tr.appendChild(c3); tr.appendChild(c4); tr.appendChild(c5); tbody.appendChild(tr);
   });
 }
+
 function renderChat() {
   const box = document.getElementById('chat-messages'); box.innerHTML = '';
   const isAdmin = currentUser && currentUser.role === 'admin';
@@ -378,7 +520,9 @@ function renderChat() {
   appState.chat.forEach(function(m) {
     const div = document.createElement('div'); div.className = 'chat-msg';
     const head = document.createElement('div'); head.className = 'chat-msg-header';
-    const author = document.createElement('span'); author.textContent = m.user + (m.role === 'admin' ? ' [ADMIN]' : '') + ' • ' + m.time;
+    const uObj = appState.users[m.user.toLowerCase()];
+    const author = document.createElement('span'); author.className = 'action-row';
+    author.innerHTML = getUserAvatarHTML(uObj, false) + '<span>' + m.user + (m.role === 'admin' ? ' [ADMIN]' : '') + ' • ' + m.time + '</span>';
     head.appendChild(author);
     if (isAdmin) {
       const del = document.createElement('button'); del.className = 'btn btn-danger btn-sm'; del.textContent = '✕';
@@ -547,7 +691,7 @@ function renderAdminUsers() {
   Object.values(appState.users).forEach(function(u) {
     const div = document.createElement('div'); div.className = 'ticket-item';
     const isBanned = checkBanStatus(u);
-    const info = document.createElement('div'); info.textContent = u.name + ' (' + u.role + ') | Решено: ' + (u.solved ? u.solved.length : 0) + (isBanned ? ' | ЗАБАНЕН' : '');
+    const info = document.createElement('div'); info.textContent = u.name + ' (' + u.role + ') | Решено: ' + (u.solved ? u.solved.length : 0) + (u.email ? ' | ' + u.email : '') + (isBanned ? ' | ЗАБАНЕН' : '');
     const row = document.createElement('div'); row.className = 'action-row'; row.style.marginTop = '6px';
     const reasonInp = document.createElement('input'); reasonInp.placeholder = 'Причина бана...'; reasonInp.value = u.banReason || '';
     const b15 = document.createElement('button'); b15.className = 'btn btn-outline btn-sm'; b15.textContent = 'Бан 15м';
