@@ -4,11 +4,15 @@ body { background: radial-gradient(circle at 20% 20%, #0f172a 0%, #050811 65%, #
 .app-header, .container, .app-footer { position: relative; z-index: 2; }
 .app-header { display: flex; justify-content: space-between; align-items: center; padding: 14px 24px; background: rgba(10, 15, 30, 0.85); backdrop-filter: blur(16px); border-bottom: 1px solid rgba(56, 189, 248, 0.4); gap: 10px; flex-wrap: wrap; }
 .logo-box { display: flex; align-items: center; gap: 10px; font-size: 1.5rem; font-weight: 900; background: linear-gradient(90deg, #38bdf8, #818cf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.season-tag { font-size: 0.78rem; padding: 3px 8px; border-radius: 8px; background: rgba(56, 189, 248, 0.18); border: 1px solid rgba(56, 189, 248, 0.4); -webkit-text-fill-color: #7dd3fc; }
 .header-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .user-badge { padding: 5px 12px; border-radius: 999px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.5); color: #7dd3fc; font-size: 0.82rem; font-weight: 600; }
 .container { width: 100%; max-width: 1240px; margin: 20px auto; padding: 0 14px; flex: 1; }
 .glass-card { background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 16px; padding: 20px; box-shadow: 0 10px 35px rgba(0, 0, 0, 0.45); backdrop-filter: blur(14px); overflow-x: auto; }
+.contest-banner { border-color: #38bdf8; background: linear-gradient(90deg, rgba(14, 165, 233, 0.18), rgba(99, 102, 241, 0.18)); padding: 14px 20px; }
+.countdown-box { font-family: Consolas, monospace; font-size: 1.05rem; font-weight: 700; color: #38bdf8; }
 .btn { padding: 10px 16px; border-radius: 10px; font-weight: 600; cursor: pointer; transition: 0.2s; border: 1px solid transparent; font-size: 0.9rem; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn-sm { padding: 6px 10px; font-size: 0.8rem; }
 .btn-primary { background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%); color: #ffffff; }
 .btn-outline { background: rgba(15, 23, 42, 0.6); border-color: rgba(56, 189, 248, 0.5); color: #7dd3fc; }
@@ -28,16 +32,22 @@ input, textarea, select { width: 100%; padding: 11px 14px; margin-top: 6px; marg
 .solve-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .code-area { font-family: Consolas, monospace; min-height: 240px; resize: none; overflow-x: auto; line-height: 1.5; font-size: 14px; }
 .sample-box { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
-.sample-box pre { background: #020617; padding: 10px; border-radius: 8px; border: 1px solid rgba(56, 189, 248, 0.2); margin-top: 6px; white-space: pre-wrap; word-break: break-word; }
+.sample-box pre, .code-snippet { background: #020617; padding: 10px; border-radius: 8px; border: 1px solid rgba(56, 189, 248, 0.2); margin-top: 6px; white-space: pre-wrap; word-break: break-word; font-family: Consolas, monospace; font-size: 0.85rem; }
 .verdict-box { margin-top: 16px; padding: 14px; border-radius: 10px; font-weight: 600; white-space: pre-wrap; word-break: break-word; }
 .verdict-ok { background: rgba(34, 197, 94, 0.15); border: 1px solid #22c55e; color: #86efac; }
 .verdict-err { background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; color: #fca5a5; }
 .cards-grid, .admin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.stat-tile { background: rgba(2, 6, 23, 0.75); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 12px; padding: 14px; text-align: center; }
+.stat-num { font-size: 1.6rem; font-weight: 800; color: #38bdf8; }
+.ach-card { border-color: rgba(148, 163, 184, 0.25); opacity: 0.55; }
+.ach-card.unlocked { border-color: #38bdf8; opacity: 1; background: rgba(14, 165, 233, 0.12); }
+.chat-box { height: 340px; overflow-y: auto; padding: 12px; background: rgba(2, 6, 23, 0.72); border: 1px solid rgba(56, 189, 248, 0.22); border-radius: 12px; }
 .social-grid, .action-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .news-card { margin-bottom: 16px; }
 .news-img { max-width: 100%; max-height: 340px; border-radius: 10px; margin: 12px 0; display: block; }
 .video-frame { width: 100%; height: 210px; border: none; border-radius: 10px; margin-bottom: 12px; background: #000; }
-.rating-table { width: 100%; border-collapse: collapse; margin-top: 12px; min-width: 420px; }
+.rating-table { width: 100%; border-collapse: collapse; margin-top: 12px; min-width: 480px; }
 .rating-table th, .rating-table td { padding: 11px 10px; text-align: left; border-bottom: 1px solid rgba(56, 189, 248, 0.15); font-size: 0.9rem; }
 .modal { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.85); display: flex; justify-content: center; align-items: center; z-index: 50; padding: 12px; }
 .modal-content { width: 100%; max-width: 540px; max-height: 85vh; overflow-y: auto; }
